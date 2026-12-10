@@ -167,7 +167,7 @@ G.setupInput = function () {
     b.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); I[key] = true; G.audio.init(); }, { passive: false });
     b.addEventListener('mousedown', function () { I[key] = true; });
   }
-  hold('bAtk', 'atk'); hold('bInt', 'int'); hold('bHorn', 'horn');
+  hold('bAtk', 'atk'); hold('bInt', 'int'); hold('bHorn', 'horn'); hold('bJump', 'jump');
   var run = G.$('bRun');
   function tRun(e) { if (e) { e.preventDefault(); e.stopPropagation(); } I.run = !I.run; run.classList.toggle('on', I.run); }
   run.addEventListener('touchstart', tRun, { passive: false });
@@ -177,6 +177,7 @@ G.setupInput = function () {
     if (e.code === 'Space') I.atk = true;
     if (e.code === 'KeyE') I.int = true;
     if (e.code === 'KeyH') I.horn = true;
+    if (e.code === 'KeyF') I.jump = true;
     if (e.code === 'ShiftLeft') { I.run = true; run.classList.add('on'); }
   });
   window.addEventListener('keyup', function (e) {

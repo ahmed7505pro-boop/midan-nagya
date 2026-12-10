@@ -56,8 +56,9 @@ input[type=range]{width:160px}
 #joy{position:absolute;left:0;bottom:0;width:45vw;height:60vh}
 #knob{position:absolute;width:120px;height:120px;border-radius:50%;border:3px solid #fff8;background:#0003;display:none;pointer-events:none}
 #knob i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#fffc}
-#acts{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,78px);gap:10px;direction:ltr}
-#acts button{width:78px;height:78px;border-radius:50%;font-size:15px;padding:0;background:rgba(255,204,41,.88)}
+#acts{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,74px);gap:9px;direction:ltr}
+#acts button{width:74px;height:74px;border-radius:50%;font-size:15px;padding:0;background:rgba(255,204,41,.88)}
+#acts #bJump{background:rgba(155,227,122,.9)}
 #acts #bAtk{background:rgba(200,68,46,.92);color:#fff;box-shadow:0 4px 0 #7a2416}
 #acts #bRun.on{background:#9be37a}
 #bInt.dim{opacity:.35}
@@ -108,6 +109,7 @@ input[type=range]{width:160px}
   <div id="acts">
     <button id="bRun">جري</button>
     <button id="bInt">تفاعل</button>
+    <button id="bJump">نط</button>
     <button id="bHorn">كلاكس</button>
     <button id="bAtk">اضرب</button>
   </div>

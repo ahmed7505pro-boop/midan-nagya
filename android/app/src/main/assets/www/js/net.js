@@ -112,7 +112,7 @@
       if (s.v) { r.vModel = G.veh.model(s.v); r.root.add(r.vModel); }
       r.vType = s.v;
     }
-    if (s.a !== r.a) { r.a = s.a; r.atkT = 0.3; }
+    if (s.a !== r.a) { r.a = s.a; r.atkT = 0.35; }
   }
   function dropRemote(id) { var r = N.remotes[id]; if (r) { G.scene.remove(r.root); delete N.remotes[id]; renderList(); } }
   function clearRemotes() { Object.keys(N.remotes).forEach(dropRemote); }
@@ -122,13 +122,13 @@
     Object.keys(N.remotes).forEach(function (id) {
       var r = N.remotes[id], dx = r.cur.x - p.x, dz = r.cur.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (!r.tgt || r.tgt.v || r.tgt.k || d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
-      var m = { t: 'hit', to: id, from: myId, d: Math.min(W.dmg * 0.6, 20), nx: dx / d, nz: dz / d };
+      var m = { t: 'hit', to: id, from: myId, d: Math.min(W.dmg * 0.7, 30), nx: dx / d, nz: dz / d };
       if (isHost) { if (conns[id]) conns[id].send(m); } else if (hostConn) hostConn.send(m);
-      G.actors.popup('طاخ!', r.cur.x, 2.1, r.cur.z, '#ff9de2'); G.audio.hit();
+      G.actors.spark(r.cur.x, 1.35, r.cur.z); G.audio.hit();
     });
   };
   function receiveHit(m) {
-    var d = G.clamp(num(m.d, 0), 0, 20), nx = G.clamp(num(m.nx, 0), -1, 1), nz = G.clamp(num(m.nz, 0), -1, 1);
+    var d = G.clamp(num(m.d, 0), 0, 30), nx = G.clamp(num(m.nx, 0), -1, 1), nz = G.clamp(num(m.nz, 0), -1, 1);
     if (G.veh.cur || G.player.ko()) return;
     G.player.lastHitPvp = true; G.player.takeHit(d, nx, nz, null);
   }
@@ -152,20 +152,15 @@
       var k = Math.min(1, dt * 10);
       r.cur.x = G.lerp(r.cur.x, t.x, k); r.cur.z = G.lerp(r.cur.z, t.z, k);
       r.root.position.set(r.cur.x, 0, r.cur.z);
-      var u = r.m.userData;
       if (t.v) {
-        r.root.rotation.y = G.angLerp(r.root.rotation.y, t.vr, k); r.m.rotation.y = 0;
-        r.m.position.y = G.VTYPES[t.v].seatY; r.m.visible = G.VTYPES[t.v].show;
-        u.lp.rotation.x = u.rp.rotation.x = -1.3; u.la.rotation.x = u.ra.rotation.x = -1.1;
+        var se = G.VTYPES[t.v].seat;
+        r.root.rotation.y = G.angLerp(r.root.rotation.y, t.vr, k); r.m.position.set(se.x, 0, se.z);
+        G.actors.pose(r.m, { seat: se.y, ride: G.VTYPES[t.v].ride, dead: 0, atk: -1 }, dt);
       } else {
-        r.m.visible = true; r.m.position.y = 0; r.root.rotation.y = G.angLerp(r.root.rotation.y, t.r, k);
-        if (t.k) { u.body.rotation.x = -Math.PI / 2; u.body.position.y = 0.2; }
-        else {
-          u.body.rotation.x = 0;
-          if (t.sp > 0.3) { r.walkT += dt * (2.5 + t.sp * 1.6); var a = Math.sin(r.walkT) * Math.min(0.9, 0.25 + t.sp * 0.12); u.lp.rotation.x = a; u.rp.rotation.x = -a; u.la.rotation.x = -a * 0.8; u.ra.rotation.x = a * 0.8; }
-          else { u.lp.rotation.x = u.rp.rotation.x = u.la.rotation.x = 0; u.ra.rotation.x *= 0.8; }
-          if (r.atkT > 0) { r.atkT -= dt; u.ra.rotation.x = -2.6 + (1 - r.atkT / 0.3) * 3.2; }
-        }
+        r.m.position.set(0, 0, 0); r.root.rotation.y = G.angLerp(r.root.rotation.y, t.r, k);
+        if (r.atkT > 0) r.atkT -= dt;
+        r.deadT = t.k ? Math.min(1, (r.deadT || 0) + dt / 0.7) : 0;
+        G.actors.pose(r.m, { speed: t.sp, atk: r.atkT > 0 ? 1 - r.atkT / 0.35 : -1, dead: r.deadT, seat: null }, dt);
       }
     });
   };

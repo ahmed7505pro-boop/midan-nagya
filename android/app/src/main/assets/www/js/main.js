@@ -35,11 +35,11 @@
   function populate() {
     var q = G.Q[G.qualityLevel()], A = G.actors;
     var res = A.list.filter(function (a) { return a.kind === 'resident'; });
-    for (var i = res.length; i < q.npcs; i++) A.spawnResident();
+    for (var i = res.length; i < q.npcs; i++) A.spawnResident(G.player ? G.player.root.position : null);
     for (var j = q.npcs; j < res.length; j++) res[j].remove();
-    var tr = G.veh.list.filter(function (v) { return Array.isArray(v.ai); });
-    if (tr.length < q.traffic * 2) G.veh.spawnTraffic(q.traffic * 2 - tr.length);
-    for (var k = q.traffic * 2; k < tr.length; k++) tr[k].remove();
+    var tr = G.veh.list.filter(function (v) { return v.ai === 'road'; }), nt = q.traffic * 3;
+    if (tr.length < nt) G.veh.spawnTraffic(nt - tr.length);
+    for (var k = nt; k < tr.length; k++) tr[k].remove();
   }
 
   // ---------- العالم الثابت ----------
@@ -61,16 +61,19 @@
   }
   function spawnParked() {
     var V = G.veh;
-    V.spawn({ type: 'tuktuk', x: 48, z: 16, yaw: Math.PI / 2, tag: 'reda', friendly: true, color: '#1f8a83' });
-    V.spawn({ type: 'tuktuk', x: 51, z: 24, yaw: Math.PI / 2 });
-    V.spawn({ type: 'tuktuk', x: 51, z: 30, yaw: Math.PI / 2 });
-    V.spawn({ type: 'car', x: -12, z: 64.5, yaw: Math.PI / 2 });
-    V.spawn({ type: 'bike', x: -10, z: -8, yaw: 0.3 });
-    V.spawn({ type: 'car', x: 40, z: -64.5, yaw: -Math.PI / 2 });
-    V.spawn({ type: 'bus', x: -3, z: -104, yaw: 0 });
+    var tf = G.world.places.tuktuk.f;
+    function at(f, lx, lz, ry, o) { var p = f.P(lx, lz); return V.spawn(Object.assign({ x: p.x, z: p.z, yaw: f.yaw + ry }, o)); }
+    at(tf, -3, -4, Math.PI / 2, { type: 'tuktuk', tag: 'reda', friendly: true, color: '#1f8a83' });
+    at(tf, 1, -6, Math.PI / 2, { type: 'tuktuk' }); at(tf, 1, -10, Math.PI / 2, { type: 'tuktuk' }); at(tf, 5, -8, Math.PI / 2, { type: 'tuktuk' });
+    function park(road, f, side, type) { var p = G.world.onRoad(road, f, side, -1.4); return V.spawn({ type: type, x: p.x, z: p.z, yaw: Math.atan2(p.tx, p.tz) }); }
+    park('s2', 0.75, 1, 'car'); park('w2', 0.2, -1, 'car'); park('k7', 0.4, 1, 'car'); park('e3', 0.5, 1, 'bus'); park('n1', 0.5, -1, 'bus');
+    park('k3', 0.6, 1, 'bike'); park('h14', 0.5, 0, 'bike'); park('a3', 0.6, -1, 'tuktuk');
   }
   function spawnPatrol() {
-    G.actors.spawnPolice(-62, -30, false); G.actors.spawnPolice(-62, -18, false); G.actors.spawnPolice(-8, 8, false);
+    var pl = G.world.places, ps = pl.police.spawn;
+    G.actors.spawnPolice(ps.x + 2, ps.z, false); G.actors.spawnPolice(ps.x - 2, ps.z, false);
+    var a = G.world.onRoad('n3', 0.85, 1, 1.2); G.actors.spawnPolice(a.x, a.z, false);
+    var b = G.world.onRoad('a1', 0.9, 1, 1.2); G.actors.spawnPolice(b.x, b.z, false);
   }
 
   // ---------- البطل ----------
@@ -78,15 +81,12 @@
     var c = G.S.clothes;
     var P = new G.actors.Actor({ kind: 'player', x: G.S.pos[0], z: G.S.pos[2], hp: 100, look: { shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: '#b07a50', hair: '#1b1410' } });
     P.hp = G.S.hp || 100; P.r = 0.36;
-    P.onKO = function () { P.koWait = 2.5; };
+    P.onDie = function () { P.koWait = 2.8; };
     P.onHit = function () { P.lastHurt = G.time; };
     G.player = P; game.equip(G.S.equipped);
   }
   game.refreshLook = function () {
-    var P = G.player, old = P.model, c = G.S.clothes;
-    var m = G.actors.makeModel({ shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: '#b07a50', hair: '#1b1410' });
-    m.position.copy(old.position); scene.remove(old); scene.add(m);
-    P.model = P.root = m; m.userData.wType = 'x'; G.actors.setWeapon(m, G.S.equipped);
+    var c = G.S.clothes; G.player.setModel({ shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: '#b07a50', hair: '#1b1410' });
   };
   game.equip = function (k) {
     if (G.S.weapons.indexOf(k) < 0) k = 'fist';
@@ -135,10 +135,11 @@
     respawn(G.world.places.police.spawn, 'اتمسكت!', 'الحكومة خدت ' + G.num(lost) + ' ج' + lostW + '.. وطلعت بكفالة');
   };
   function playerKO() {
-    if (G.player.lastHitPvp) { G.player.lastHitPvp = false; G.player.wake(); G.player.hp = 60; G.ui.toast('صاحبك دوّخك! قوم كمّل'); return; }
-    G.story.fail('وقعت ودُخت', true);
-    var lost = Math.floor(G.S.money * 0.1); G.S.money -= lost;
-    respawn({ x: -26, z: 73 }, 'دُخت ووقعت...', 'صحيت في البيت وضاع منك ' + G.num(lost) + ' ج');
+    var hs = G.world.places.hospital.spawn;
+    if (G.player.lastHitPvp) { G.player.lastHitPvp = false; respawn(hs, 'صاحبك خلّص عليك!', 'رجعت من المستشفى.. ردّها له'); return; }
+    G.story.fail('مُت', true);
+    var lost = Math.floor(G.S.money * 0.15); G.S.money -= lost;
+    respawn(hs, 'مُت!', 'صحيت في المستشفى ودفعت ' + G.num(lost) + ' ج علاج');
   }
   function respawn(p, title, msg) {
     game.mode = 'fade';
@@ -146,7 +147,7 @@
     G.ui.fade(true);
     setTimeout(function () {
       game.setWanted(0);
-      var P = G.player; if (P.ko()) P.wake(); P.hp = 100;
+      var P = G.player; P.revive(100); P.hp = 100;
       P.root.position.set(p.x, 0, p.z); P.knock = null;
       G.actors.clearKind('gang');
       G.ui.big(title, 2500); G.ui.toast(msg, 4000);
@@ -157,23 +158,21 @@
   // ---------- المركبات ----------
   game.enterVehicle = function (v) {
     var P = G.player;
-    if (Array.isArray(v.ai)) {
+    if (v.ai === 'road') {
       if (v.aiDriver) { v.root.remove(v.aiDriver); v.aiDriver = null; }
       var r = G.actors.spawnResident(); r.root.position.set(v.root.position.x + 2, 0, v.root.position.z); r.fleeT = 8;
       v.ai = null; game.crime(1, 'خطفت ' + v.T.name + '!');
     } else if (!v.owned && !v.friendly && !v.tag) { game.crime(1, 'سرقت ' + v.T.name + '!'); v.friendly = true; }
-    G.veh.cur = v; P.inVeh = v; P.speed = 0; P.seatY = v.T.seatY;
-    P.model.visible = v.T.show;
+    G.veh.cur = v; P.inVeh = v; P.speed = 0; P.seatH = v.T.seat.y; P.atkT = -1; P.y = P.vy = 0;
     camDragT = 0; camYaw = v.yaw;
     G.audio.engine(true, 0, v.type);
   };
   game.exitVehicle = function (force) {
     var v = G.veh.cur, P = G.player; if (!v) return;
     if (!force && Math.abs(v.speed) > 8) { G.ui.toast('هدّي السرعة الأول'); return; }
-    G.veh.cur = null; P.inVeh = null; P.model.visible = true;
+    G.veh.cur = null; P.inVeh = null; P.model.rotation.z = 0;
     var side = -(v.T.r + 0.9), x = v.root.position.x + Math.cos(v.yaw) * side, z = v.root.position.z - Math.sin(v.yaw) * side;
     var c = G.world.collide(x, z, P.r); P.root.position.set(c.x, 0, c.z);
-    P.model.userData.body.position.y = 0; P.model.userData.lp.rotation.x = P.model.userData.rp.rotation.x = 0;
     G.audio.engine(false);
   };
   var ownedVeh = null;
@@ -200,7 +199,7 @@
       var lab = (st && st.t === 'talk' && st.npc === best.id) || m ? 'كلّم' : best.shop ? 'اشتري' : 'كلّم';
       return { k: 'npc', n: best, label: lab };
     }
-    if (G.dist2(pp.x, pp.z, -29.5, 77) < 2.4) return { k: 'bed', label: 'نام' };
+    var hb = G.world.places.homeBed; if (hb && G.dist2(pp.x, pp.z, hb.x, hb.z) < 2.6) return { k: 'bed', label: 'نام' };
     var v = G.veh.nearest(pp.x, pp.z, 2.6);
     if (v) return { k: 'veh', v: v, label: 'اركب' };
     return null;
@@ -228,12 +227,12 @@
     if (P.ko()) {
       P.animate(dt); P.koWait -= dt;
       if (P.koWait <= 0 && game.mode === 'play') { P.koWait = 99; playerKO(); }
-      I.atk = I.int = I.horn = false; return;
+      I.atk = I.int = I.horn = I.jump = false; return;
     }
     if (v) {
       v.physics(dt, -mv.y, mv.x);
-      var p = v.root.position, back = v.type === 'bike' || v.type === 'sport' ? -0.15 : v.type === 'tuktuk' ? 0.55 : 0.3;
-      P.root.position.set(p.x + Math.sin(v.yaw) * back, 0, p.z + Math.cos(v.yaw) * back); P.yaw = v.yaw;
+      var p = v.root.position, se = v.T.seat, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
+      P.root.position.set(p.x + se.x * c + se.z * s, 0, p.z - se.x * s + se.z * c); P.yaw = v.yaw;
       P.root.rotation.z = v.root.rotation.z;
       G.audio.engine(true, Math.abs(v.speed) / v.T.max, v.type);
       if (I.horn) { G.audio.horn(v.type); I.horn = false; }
@@ -248,9 +247,14 @@
       } else P.speed = 0;
       if (I.atk) P.attack();
       if (I.horn) { I.horn = false; }
+      // النط
+      P.y = P.y || 0; P.vy = P.vy || 0;
+      if (I.jump && P.y <= 0.001) { P.vy = 5.6; G.audio.swing(); }
+      if (P.y > 0 || P.vy > 0) { P.vy -= 16 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = 0; }
+      P.root.position.y = P.y;
       if (G.time - (P.lastHurt || -99) > 6 && P.hp < 100) P.hp = Math.min(100, P.hp + dt * 1.5);
     }
-    I.atk = false;
+    I.atk = false; I.jump = false;
     P.animate(dt);
     // زرار التفاعل
     intT -= dt;
@@ -258,7 +262,7 @@
       intT = 0.15; intTarget = findInteract();
       var b = $('bInt'), lab = intTarget ? intTarget.label : 'تفاعل';
       if (b.textContent !== lab) b.textContent = lab; b.classList.toggle('dim', !intTarget);
-      $('bHorn').classList.toggle('hide', !v); $('bAtk').classList.toggle('hide', !!v);
+      $('bHorn').classList.toggle('hide', !v); $('bAtk').classList.toggle('hide', !!v); $('bJump').classList.toggle('hide', !!v);
     }
     if (I.int) { I.int = false; doInteract(intTarget); intT = 0; }
   }
@@ -266,6 +270,7 @@
   // ---------- الكاميرا ----------
   var camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(), camInit = false;
   function updateCamera(dt) {
+    if (G.debugCam) { var dc = G.debugCam, pr = G.player.root.position; camera.position.set(pr.x + dc[0], dc[1], pr.z + dc[2]); camera.lookAt(pr.x, dc[3], pr.z); return; }
     var s = G.settings.sens || 1;
     if (I.camDX || I.camDY) { camYaw -= I.camDX * 0.006 * s; camPitch = G.clamp(camPitch + I.camDY * 0.004 * s, 0.05, 1.1); camDragT = 1.5; }
     I.camDX = I.camDY = 0;
@@ -303,7 +308,7 @@
       if (t > 4 && !intro.said) { intro.said = true; G.ui.toast('خلاص.. خلّصت مدتي', 2500); }
       if (t > 7.5) { intro.stage = 1; G.ui.fade(true); }
     } else if (intro.stage === 1 && t > 8.6) {
-      intro.stage = 2; P.root.position.set(G.world.places.stop.x, 0, G.world.places.stop.z); P.yaw = 0; camYaw = 0; camPitch = 0.3; camInit = false; P.speed = 0;
+      intro.stage = 2; P.root.position.set(G.world.places.stop.x, 0, G.world.places.stop.z); P.yaw = G.world.places.stop.yaw; camYaw = P.yaw; camPitch = 0.3; camInit = false; P.speed = 0;
       G.ui.big('رجعت يا ابن المنطقة...', 3000);
     } else if (intro.stage === 2) {
       updateCamera(dt); P.animate(dt);
@@ -314,7 +319,7 @@
   function endIntro() {
     if (!intro) return; intro = null;
     gate.position.x = 0;
-    var P = G.player; if (P.root.position.z < -150) { P.root.position.set(G.world.places.stop.x, 0, G.world.places.stop.z); P.yaw = 0; camYaw = 0; camInit = false; }
+    var P = G.player; if (P.root.position.z < -150) { P.root.position.set(G.world.places.stop.x, 0, G.world.places.stop.z); P.yaw = G.world.places.stop.yaw; camYaw = P.yaw; camInit = false; }
     G.ui.fade(false); $('skip').classList.add('hide'); $('hud').classList.remove('hide');
     G.S.introDone = true; game.mode = 'play';
     G.story.start(G.story.byId('m1'));
@@ -376,7 +381,7 @@
     var paused = G.ui.open || game.mode === 'fade';
     if (game.mode === 'menu' || game.mode === 'load') {
       menuA += dt * 0.08;
-      camera.position.set(Math.sin(menuA) * 38, 16, Math.cos(menuA) * 38); camera.lookAt(0, 2, 0);
+      camera.position.set(Math.sin(menuA) * 26, 24, Math.cos(menuA) * 26); camera.lookAt(0, 3, 0);
       G.world.setTime(16.3, scene, { x: 0, z: 0 });
     } else if (game.mode === 'intro') {
       updateIntro(dt); G.world.setTime(9, scene, G.player.root.position);

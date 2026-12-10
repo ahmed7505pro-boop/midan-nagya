@@ -1,66 +1,112 @@
-// actors.js — الشخصيات: الموديلات، العناصر، القتال الخيالي، السكان، الشرطة، العصابة
+// actors.js — الشخصيات: موديل مدور بعضم (مفاصل ركبة وكوع)، حركة، شريط صحة، موت، ذكاء السكان والشرطة والعصابات
 'use strict';
 (function () {
   var A = G.actors = { list: [] };
-  var BOX = new THREE.BoxGeometry(1, 1, 1);
-  function cm(hex) { return G.mat('c_' + hex, hex); }
-  function part(parent, w, h, d, x, y, z, hex) {
-    var m = new THREE.Mesh(BOX, cm(hex)); m.scale.set(w, h, d); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
-  }
+  var tmpC = new THREE.Color(), M4 = new THREE.Matrix4();
+  G.charMat = null;
 
-  // ---------- العناصر (شكل كرتوني بسيط) ----------
+  // ---------- دمج أجزاء ملوّنة (للعِدّة والشخصيات) ----------
+  function bake(parts, skinned) {
+    var nv = 0, ni = 0;
+    parts.forEach(function (p) { nv += p.g.attributes.position.count; ni += p.g.index ? p.g.index.count : p.g.attributes.position.count; });
+    var pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), idx = new Uint16Array(ni);
+    var si = skinned ? new Uint16Array(nv * 4) : null, sw = skinned ? new Float32Array(nv * 4) : null, vo = 0, io = 0;
+    parts.forEach(function (p) {
+      var g = p.g, c = g.attributes.position.count; tmpC.set(p.c);
+      pos.set(g.attributes.position.array, vo * 3); nor.set(g.attributes.normal.array, vo * 3);
+      for (var i = 0; i < c; i++) { col[(vo + i) * 3] = tmpC.r; col[(vo + i) * 3 + 1] = tmpC.g; col[(vo + i) * 3 + 2] = tmpC.b; if (si) { si[(vo + i) * 4] = p.b; sw[(vo + i) * 4] = 1; } }
+      if (g.index) { var a = g.index.array; for (var j = 0; j < a.length; j++) idx[io++] = a[j] + vo; } else for (var k = 0; k < c; k++) idx[io++] = vo + k;
+      vo += c;
+    });
+    var out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (si) { out.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); out.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); }
+    out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere();
+    return out;
+  }
+  A.bake = bake;
+  function P(geo, c, x, y, z, sx, sy, sz, rx, ry, rz, b) {
+    var g = geo.clone(); M4.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0)), new THREE.Vector3(sx || 1, sy || 1, sz || 1));
+    g.applyMatrix4(M4); return { g: g, c: c, b: b || 0 };
+  }
+  A.P = P;
+  var SPH = new THREE.SphereGeometry(0.5, 8, 6), SPHs = new THREE.SphereGeometry(0.5, 5, 3), CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
+  var TCYL = new THREE.CylinderGeometry(0.215, 0.175, 0.52, 8), PELV = new THREE.CylinderGeometry(0.17, 0.16, 0.22, 8);
+  var CAPA = new THREE.CapsuleGeometry(0.058, 0.17, 2, 6), CAPF = new THREE.CapsuleGeometry(0.05, 0.18, 2, 6), CAPT = new THREE.CapsuleGeometry(0.078, 0.27, 2, 6), CAPS = new THREE.CapsuleGeometry(0.066, 0.3, 2, 6);
+  var HAIR = new THREE.SphereGeometry(0.163, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.52), ROBE = new THREE.CylinderGeometry(0.22, 0.32, 0.95, 8, 1, true);
+  var TOR = new THREE.TorusGeometry(0.05, 0.016, 4, 8);
+
+  // ---------- العِدّة: أشكال كرتونية مدمجة ----------
   G.WEAP = {
     fist: { name: 'إيدك', dmg: 8, range: 1.4, cd: 0.45, price: 0 },
-    matwa: { name: 'مطوة', dmg: 12, range: 1.5, cd: 0.4, price: 150 },
-    khashaba: { name: 'خشبة', dmg: 16, range: 1.9, cd: 0.6, price: 80 },
-    sanga: { name: 'سنجة', dmg: 22, range: 2.0, cd: 0.7, price: 400 },
-    satoor: { name: 'ساطور', dmg: 26, range: 1.7, cd: 0.8, price: 600 }
+    matwa: { name: 'مطوة', dmg: 18, range: 1.5, cd: 0.4, price: 150 },
+    khashaba: { name: 'خشبة', dmg: 15, range: 1.9, cd: 0.55, price: 60 },
+    shoma: { name: 'شومة', dmg: 20, range: 2.0, cd: 0.6, price: 120 },
+    ganzir: { name: 'جنزير', dmg: 24, range: 2.1, cd: 0.65, price: 250 },
+    sanga: { name: 'سنجة', dmg: 30, range: 2.0, cd: 0.7, price: 400 },
+    satoor: { name: 'ساطور', dmg: 36, range: 1.7, cd: 0.8, price: 600 }
   };
+  var wCache = {};
   A.weaponModel = function (type) {
-    var g = new THREE.Group();
-    if (type === 'matwa') {
-      part(g, 0.05, 0.05, 0.18, 0, 0, 0.06, '#1d1d1d'); part(g, 0.06, 0.06, 0.03, 0, 0, 0.16, '#c9c9c9');
-      part(g, 0.015, 0.05, 0.2, 0, 0.005, 0.27, '#e6e6e6'); var tip = part(g, 0.015, 0.035, 0.06, 0, 0.012, 0.39, '#e6e6e6'); tip.rotation.x = 0.4;
-    } else if (type === 'khashaba') {
-      var c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.028, 0.9, 6), cm('#c9a06a')); c.rotation.x = Math.PI / 2; c.position.z = 0.36; g.add(c);
-      part(g, 0.07, 0.07, 0.04, 0, 0, -0.1, '#b48a55');
-    } else if (type === 'sanga') {
-      part(g, 0.05, 0.06, 0.2, 0, 0, 0.04, '#1d1d1d');
-      for (var i = 0; i < 4; i++) { var s = part(g, 0.015, 0.09 + i * 0.012, 0.2, 0, 0.02 + i * i * 0.012, 0.22 + i * 0.18, '#e0e0e0'); s.rotation.x = -i * 0.12; }
-    } else if (type === 'satoor') {
-      var h = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 6), cm('#7b4b2a')); h.rotation.x = Math.PI / 2; h.position.z = 0.05; g.add(h);
-      part(g, 0.02, 0.22, 0.3, 0, -0.06, 0.3, '#d8d8d8'); part(g, 0.024, 0.03, 0.3, 0, 0.05, 0.3, '#555');
+    if (!wCache[type]) {
+      var p = [];
+      if (type === 'matwa') { p.push(P(CYL, '#1d1d1d', 0, 0, 0.06, 0.05, 0.18, 0.06, Math.PI / 2)); p.push(P(SPHs, '#c9c9c9', 0, 0, 0.16, 0.07, 0.07, 0.05)); p.push(P(CYL, '#e6e6e6', 0, 0.005, 0.27, 0.015, 0.2, 0.05, Math.PI / 2)); p.push(P(SPHs, '#e6e6e6', 0, 0.01, 0.38, 0.015, 0.04, 0.08)); }
+      else if (type === 'khashaba') { p.push(P(new THREE.CylinderGeometry(0.05, 0.028, 0.9, 7), '#c9a06a', 0, 0, 0.36, 1, 1, 1, Math.PI / 2)); p.push(P(SPHs, '#b48a55', 0, 0, -0.1, 0.07, 0.07, 0.07)); }
+      else if (type === 'shoma') { p.push(P(new THREE.CylinderGeometry(0.055, 0.045, 1.25, 7), '#6b4a2f', 0, 0, 0.45, 1, 1, 1, Math.PI / 2)); p.push(P(SPHs, '#5a3c2c', 0, 0, 1.08, 0.13, 0.13, 0.13)); }
+      else if (type === 'ganzir') { for (var i = 0; i < 9; i++) p.push(P(TOR, '#9aa0a6', 0, -0.02 * i, 0.06 + i * 0.075, 1, 1, 1, 0, i % 2 ? Math.PI / 2 : 0, 0)); p.push(P(CYL, '#222', 0, 0, -0.02, 0.06, 0.12, 0.06, Math.PI / 2)); }
+      else if (type === 'sanga') { p.push(P(CYL, '#1d1d1d', 0, 0, 0.04, 0.055, 0.22, 0.06, Math.PI / 2)); for (var k = 0; k < 5; k++) p.push(P(new THREE.BoxGeometry(1, 1, 1), '#e0e0e0', 0, 0.01 + k * k * 0.011, 0.2 + k * 0.15, 0.016, 0.085 + k * 0.012, 0.17, -k * 0.11)); }
+      else if (type === 'satoor') { p.push(P(CYL, '#7b4b2a', 0, 0, 0.05, 0.06, 0.24, 0.06, Math.PI / 2)); p.push(P(new THREE.BoxGeometry(1, 1, 1), '#d8d8d8', 0, -0.07, 0.31, 0.022, 0.24, 0.32)); p.push(P(CYL, '#555', 0, 0.05, 0.31, 0.03, 0.32, 0.03, Math.PI / 2)); }
+      wCache[type] = p.length ? bake(p) : null;
     }
-    return g;
+    if (!wCache[type]) return null;
+    var m = new THREE.Mesh(wCache[type], G.world.flatMat); m.castShadow = true; return m;
   };
 
-  // ---------- موديل الشخصية ----------
+  // ---------- الموديل بعضم: ميش واحد لكل شخصية ----------
+  var gCache = {};
+  function geoFor(o) {
+    var key = JSON.stringify(o);
+    if (gCache[key]) return gCache[key];
+    var sk = o.skin, sh = o.shirt, pa = o.pants, hr = o.hair, sho = o.shoes || '#1a1a1a', p = [];
+    p.push(P(PELV, pa, 0, 0.93, 0, 1, 1, 1, 0, 0, 0, 0));
+    p.push(P(TCYL, sh, 0, 1.27, 0, 1, 1, 1, 0, 0, 0, 1));
+    p.push(P(SPH, sh, 0, 1.49, 0, 0.5, 0.2, 0.3, 0, 0, 0, 1));
+    p.push(P(CYL, sk, 0, 1.6, 0, 0.12, 0.13, 0.12, 0, 0, 0, 2));
+    p.push(P(SPH, sk, 0, 1.77, 0, 0.31, 0.35, 0.31, 0, 0, 0, 2));
+    p.push(P(HAIR, hr, 0, 1.79, -0.01, 1, 1, 1, -0.25, 0, 0, 2));
+    p.push(P(SPHs, '#1a1410', 0.055, 1.79, 0.142, 0.045, 0.05, 0.03, 0, 0, 0, 2)); p.push(P(SPHs, '#1a1410', -0.055, 1.79, 0.142, 0.045, 0.05, 0.03, 0, 0, 0, 2));
+    p.push(P(SPHs, sk, 0, 1.745, 0.155, 0.05, 0.07, 0.07, 0, 0, 0, 2));
+    if (o.mustache) p.push(P(CYL, hr, 0, 1.712, 0.145, 0.03, 0.11, 0.03, 0, 0, Math.PI / 2, 2));
+    if (o.beard) p.push(P(SPH, o.beardC || '#3a3a3a', 0, 1.69, 0.06, 0.27, 0.2, 0.24, 0, 0, 0, 2));
+    if (o.cap) { p.push(P(CYL, o.cap, 0, 1.9, 0, 0.33, 0.09, 0.33, 0, 0, 0, 2)); p.push(P(CYL, o.cap, 0, 1.87, 0.13, 0.3, 0.02, 0.22, 0, 0, 0, 2)); }
+    if (o.hat) p.push(P(CYL, o.hat, 0, 1.9, 0, 0.3, 0.13, 0.3, 0, 0, 0, 2));
+    [1, -1].forEach(function (s, i) {
+      p.push(P(CAPA, sh, s * 0.25, 1.37, 0, 1, 1, 1, 0, 0, 0, i ? 5 : 3));
+      p.push(P(CAPF, o.longSleeve ? sh : sk, s * 0.25, 1.12, 0, 1, 1, 1, 0, 0, 0, i ? 6 : 4));
+      p.push(P(SPHs, sk, s * 0.25, 0.97, 0.01, 0.11, 0.12, 0.11, 0, 0, 0, i ? 6 : 4));
+      p.push(P(CAPT, pa, s * 0.1, 0.7, 0, 1, 1, 1, 0, 0, 0, i ? 10 : 8));
+      p.push(P(CAPS, pa, s * 0.1, 0.3, 0, 1, 1, 1, 0, 0, 0, i ? 11 : 9));
+      p.push(P(SPHs, sho, s * 0.1, 0.06, 0.05, 0.13, 0.1, 0.26, 0, 0, 0, i ? 11 : 9));
+    });
+    if (o.robe) p.push(P(ROBE, sh, 0, 0.6, 0, 1, 1, 1, 0, 0, 0, 0));
+    if (o.vest) p.push(P(new THREE.CylinderGeometry(0.222, 0.182, 0.42, 8, 1, true), o.vest, 0, 1.3, 0, 1, 1, 1, 0, 0, 0, 1));
+    return (gCache[key] = bake(p, true));
+  }
+  var SKINS = ['#c68a5c', '#a8714a', '#d9a07a', '#8a5a3a', '#b07a50'];
   A.makeModel = function (o) {
-    o = o || {};
-    var skin = o.skin || G.pick(['#c68a5c', '#a8714a', '#d9a07a', '#8a5a3a']);
-    var root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-    var lp = new THREE.Group(), rp = new THREE.Group(); lp.position.set(0.13, 0.9, 0); rp.position.set(-0.13, 0.9, 0);
-    part(lp, 0.22, 0.88, 0.24, 0, -0.44, 0, o.pants || '#2b2b33'); part(rp, 0.22, 0.88, 0.24, 0, -0.44, 0, o.pants || '#2b2b33');
-    part(lp, 0.24, 0.1, 0.32, 0, -0.86, 0.04, o.shoes || '#1a1a1a'); part(rp, 0.24, 0.1, 0.32, 0, -0.86, 0.04, o.shoes || '#1a1a1a');
-    body.add(lp); body.add(rp);
-    var torso = part(body, 0.52, 0.64, 0.3, 0, 1.22, 0, o.shirt || '#3d6fb6');
-    if (o.robe) part(body, 0.56, 0.7, 0.34, 0, 0.75, 0, o.shirt);
-    var la = new THREE.Group(), ra = new THREE.Group(); la.position.set(0.34, 1.5, 0); ra.position.set(-0.34, 1.5, 0);
-    part(la, 0.16, 0.6, 0.18, 0, -0.3, 0, o.shirt || '#3d6fb6'); part(ra, 0.16, 0.6, 0.18, 0, -0.3, 0, o.shirt || '#3d6fb6');
-    part(la, 0.14, 0.14, 0.14, 0, -0.66, 0, skin); part(ra, 0.14, 0.14, 0.14, 0, -0.66, 0, skin);
-    body.add(la); body.add(ra);
-    var hand = new THREE.Group(); hand.position.set(0, -0.68, 0.02); ra.add(hand);
-    var head = new THREE.Group(); head.position.set(0, 1.74, 0); body.add(head);
-    part(head, 0.34, 0.36, 0.34, 0, 0.02, 0, skin);
-    part(head, 0.36, 0.1, 0.36, 0, 0.22, -0.01, o.hair || '#1b1410');
-    part(head, 0.36, 0.2, 0.06, 0, 0.1, -0.17, o.hair || '#1b1410');
-    part(head, 0.05, 0.05, 0.02, 0.08, 0.06, 0.175, '#111'); part(head, 0.05, 0.05, 0.02, -0.08, 0.06, 0.175, '#111');
-    if (o.mustache) part(head, 0.16, 0.04, 0.03, 0, -0.04, 0.18, '#120d0a');
-    if (o.beard) part(head, 0.3, 0.12, 0.05, 0, -0.12, 0.16, '#3a3a3a');
-    var cap = null;
-    if (o.cap) { cap = part(head, 0.38, 0.1, 0.38, 0, 0.27, 0, o.cap); part(head, 0.3, 0.03, 0.18, 0, 0.23, 0.24, o.cap); }
-    if (o.hat) { part(head, 0.38, 0.14, 0.38, 0, 0.29, 0, o.hat); }
-    root.userData = { body: body, lp: lp, rp: rp, la: la, ra: ra, head: head, hand: hand, torso: torso, weapon: null, wType: 'fist' };
+    o = Object.assign({ skin: G.pick(SKINS), shirt: '#3d6fb6', pants: '#2b2b33', hair: '#1b1410' }, o || {});
+    Object.keys(o).forEach(function (k) { if (o[k] === undefined || o[k] === '') delete o[k]; });
+    if (!G.charMat) G.charMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    var B = function (x, y, z, parent) { var b = new THREE.Bone(); b.position.set(x, y, z); if (parent) parent.add(b); return b; };
+    var hips = B(0, 0.95, 0), chest = B(0, 0.2, 0, hips), head = B(0, 0.47, 0, chest);
+    var shL = B(0.25, 0.35, 0, chest), elL = B(0, -0.25, 0, shL), shR = B(-0.25, 0.35, 0, chest), elR = B(0, -0.25, 0, shR), hand = B(0, -0.28, 0.01, elR);
+    var thL = B(0.1, -0.05, 0, hips), knL = B(0, -0.42, 0, thL), thR = B(-0.1, -0.05, 0, hips), knR = B(0, -0.42, 0, thR);
+    var bones = [hips, chest, head, shL, elL, shR, elR, hand, thL, knL, thR, knR];
+    var mesh = new THREE.SkinnedMesh(geoFor(o), G.charMat);
+    mesh.add(hips); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
+    mesh.castShadow = true; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.8);
+    var root = new THREE.Group(), body = new THREE.Group(); body.add(mesh); root.add(body);
+    root.userData = { b: { hips: hips, chest: chest, head: head, shL: shL, elL: elL, shR: shR, elR: elR, hand: hand, thL: thL, knL: knL, thR: thR, knR: knR }, body: body, mesh: mesh, hand: hand, weapon: null, wType: 'fist', phase: Math.random() * 6, t: Math.random() * 9 };
     return root;
   };
   A.setWeapon = function (model, type) {
@@ -68,7 +114,164 @@
     if (u.wType === type && (u.weapon || type === 'fist')) return;
     if (u.weapon) { u.hand.remove(u.weapon); u.weapon = null; }
     u.wType = type;
-    if (type && type !== 'fist') { u.weapon = A.weaponModel(type); u.hand.add(u.weapon); }
+    if (type && type !== 'fist') { u.weapon = A.weaponModel(type); if (u.weapon) u.hand.add(u.weapon); }
+  };
+
+  // ---------- الحركة (مشي، جري، وقفة، ضرب، قعدة، موت) ----------
+  // st: { speed, atk (0..1 تقدم الضربة أو -1), seat (ارتفاع الكرسي أو null), dead (0..1), hurt, ride ('bike' للإيد قدام) }
+  A.pose = function (model, st, dt) {
+    var u = model.userData, b = u.b;
+    u.t += dt;
+    b.hips.position.y = 0.95; b.hips.rotation.set(0, 0, 0); b.chest.rotation.set(0, 0, 0); b.head.rotation.set(0, 0, 0);
+    b.shL.rotation.set(0, 0, 0.08); b.shR.rotation.set(0, 0, -0.08); b.elL.rotation.set(-0.15, 0, 0); b.elR.rotation.set(-0.15, 0, 0);
+    b.thL.rotation.set(0, 0, 0); b.thR.rotation.set(0, 0, 0); b.knL.rotation.set(0.05, 0, 0); b.knR.rotation.set(0.05, 0, 0);
+    u.body.rotation.x = 0; u.body.position.y = 0;
+    if (st.dead > 0) {
+      var d = st.dead, e = d < 1 ? 1 - Math.pow(1 - d, 3) : 1;
+      u.body.rotation.x = -Math.PI / 2 * e; u.body.position.y = 0.17 * e;
+      b.shL.rotation.z = 0.08 + 1.3 * e; b.shR.rotation.z = -0.08 - 1.3 * e; b.thL.rotation.z = 0.25 * e; b.thR.rotation.z = -0.25 * e;
+      b.knL.rotation.x = 0.3 * e; b.head.rotation.y = 0.5 * e;
+      return;
+    }
+    if (st.seat != null) {
+      b.hips.position.y = st.seat; b.thL.rotation.x = b.thR.rotation.x = -1.45; b.knL.rotation.x = b.knR.rotation.x = 1.45;
+      if (st.ride) { b.shL.rotation.x = b.shR.rotation.x = -1.05; b.elL.rotation.x = b.elR.rotation.x = -0.35; b.chest.rotation.x = 0.18; b.head.rotation.x = -0.15; }
+      else { b.shL.rotation.x = b.shR.rotation.x = -0.35; b.elL.rotation.x = b.elR.rotation.x = -0.9; b.chest.rotation.x = Math.sin(u.t * 1.7) * 0.02; }
+      return;
+    }
+    var sp = st.speed || 0, run = G.clamp((sp - 3.5) / 3, 0, 1);
+    if (sp > 0.25) {
+      u.phase += dt * (2.4 + sp * 1.75);
+      var s = Math.sin(u.phase), c = Math.cos(u.phase), amp = Math.min(0.32 + sp * 0.07, 0.55 + run * 0.3);
+      b.thL.rotation.x = -s * amp; b.thR.rotation.x = s * amp;
+      b.knL.rotation.x = 0.1 + Math.max(0, c) * amp * 1.7; b.knR.rotation.x = 0.1 + Math.max(0, -c) * amp * 1.7;
+      b.shL.rotation.x = s * amp * 0.9; b.shR.rotation.x = -s * amp * 0.9;
+      b.elL.rotation.x = b.elR.rotation.x = -0.25 - run * 0.9;
+      b.hips.position.y = 0.95 + Math.abs(c) * (0.03 + run * 0.04) - run * 0.05;
+      b.hips.rotation.y = s * 0.12; b.chest.rotation.y = -s * 0.2; b.chest.rotation.x = 0.04 + run * 0.25; b.head.rotation.x = -b.chest.rotation.x * 0.7;
+    } else {
+      var br = Math.sin(u.t * 1.8);
+      b.chest.rotation.x = br * 0.02; b.head.rotation.y = Math.sin(u.t * 0.4) * 0.15; b.shL.rotation.x = br * 0.03; b.shR.rotation.x = -br * 0.03;
+      b.hips.position.y = 0.95 - Math.max(0, br) * 0.005;
+    }
+    if (st.air) { b.thL.rotation.x = -0.9; b.knL.rotation.x = 1.3; b.thR.rotation.x = -0.2; b.knR.rotation.x = 0.7; b.shL.rotation.z = 0.6; b.shR.rotation.z = -0.6; b.shL.rotation.x = b.shR.rotation.x = -0.5; }
+    if (st.atk >= 0) {
+      var k = st.atk;
+      if (k < 0.35) { var w = k / 0.35; b.shR.rotation.x = -2.5 * w; b.shR.rotation.z = -0.08 - 0.35 * w; b.chest.rotation.y = 0.45 * w; b.elR.rotation.x = -0.7 * w; }
+      else { var kk = (k - 0.35) / 0.65, ek = 1 - Math.pow(1 - kk, 2); b.shR.rotation.x = -2.5 + ek * 3.2; b.shR.rotation.z = -0.43 + ek * 0.3; b.chest.rotation.y = 0.45 - ek * 0.85; b.elR.rotation.x = -0.7 * (1 - ek); b.chest.rotation.x += 0.15 * ek; }
+      b.thL.rotation.x += -0.25; b.knL.rotation.x += 0.2; b.shL.rotation.x = -0.4;
+    }
+    if (st.hurt > 0) { b.chest.rotation.x -= 0.35 * st.hurt; b.head.rotation.x -= 0.3 * st.hurt; }
+  };
+
+  // ---------- شريط الصحة فوق الراس ----------
+  var barBg = null, barMats = {};
+  function barMat(c) { return barMats[c] || (barMats[c] = new THREE.SpriteMaterial({ color: c, depthTest: false, depthWrite: false })); }
+  A.makeBar = function () {
+    var g = new THREE.Group(); g.position.y = 2.25;
+    var bg = new THREE.Sprite(barMat(0x1b1714)); bg.scale.set(0.95, 0.13, 1); bg.renderOrder = 10;
+    var fg = new THREE.Sprite(barMat(0x5fd35a)); fg.scale.set(0.9, 0.08, 1); fg.renderOrder = 11;
+    g.add(bg); g.add(fg); g.userData.fg = fg; g.visible = false; return g;
+  };
+  A.setBar = function (g, f) {
+    f = G.clamp(f, 0.001, 1); var fg = g.userData.fg;
+    fg.scale.x = 0.9 * f; fg.center.x = 0.5 / f;
+    fg.material = barMat(f > 0.6 ? 0x5fd35a : f > 0.3 ? 0xf2c230 : 0xe8443a);
+  };
+
+  // ---------- شرارة الضربة ----------
+  var fx = [], sparkMat = null;
+  A.spark = function (x, y, z) {
+    if (!sparkMat) { var c = document.createElement('canvas'); c.width = c.height = 64; var g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,230,1)'); gr.addColorStop(0.4, 'rgba(255,210,90,.8)'); gr.addColorStop(1, 'rgba(255,160,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); sparkMat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); }
+    var s = new THREE.Sprite(sparkMat.clone()); s.position.set(x, y, z); s.scale.set(0.3, 0.3, 1); G.scene.add(s); fx.push({ s: s, t: 0 });
+  };
+  A.popup = function (t, x, y, z) { A.spark(x, y, z); };
+  A.updateFx = function (dt) {
+    for (var i = fx.length - 1; i >= 0; i--) {
+      var f = fx[i]; f.t += dt; var k = f.t / 0.25; f.s.scale.setScalar(0.3 + k * 0.9); f.s.material.opacity = 1 - k;
+      if (k >= 1) { G.scene.remove(f.s); f.s.material.dispose(); fx.splice(i, 1); }
+    }
+  };
+
+  // ---------- الكائن الحي ----------
+  function Actor(o) {
+    this.kind = o.kind || 'resident'; this.name = o.name || '';
+    this.look = o.look || {};
+    this.model = this.root = A.makeModel(this.look);
+    this.root.position.set(o.x || 0, 0, o.z || 0);
+    this.yaw = o.yaw || 0; this.root.rotation.y = this.yaw;
+    this.hp = this.maxHp = o.hp || 100;
+    this.speed = 0; this.atkT = -1; this.cd = 0; this.state = 'idle'; this.deadT = 0;
+    this.weapon = o.weapon || 'fist'; this.dmgMul = o.dmgMul || 1;
+    this.target = null; this.fleeT = 0; this.inVeh = null; this.r = 0.36; this.hurtT = 0; this.barT = 0;
+    this.sit = o.sit == null ? null : o.sit;
+    A.setWeapon(this.model, this.weapon);
+    this.bar = A.makeBar(); this.root.add(this.bar);
+    if (o.label) { this.lbl = A.label(o.label, o.labelColor); this.root.add(this.lbl); }
+    if (o.showBar) { this.alwaysBar = true; this.bar.visible = true; A.setBar(this.bar, 1); if (this.lbl) this.lbl.position.y = 2.55; }
+    G.scene.add(this.root); A.list.push(this);
+  }
+  A.Actor = Actor;
+  Actor.prototype.remove = function () { G.scene.remove(this.root); var i = A.list.indexOf(this); if (i >= 0) A.list.splice(i, 1); };
+  Actor.prototype.pos = function () { return this.root.position; };
+  Actor.prototype.ko = function () { return this.state === 'dead'; };
+  Actor.prototype.dead = function () { return this.state === 'dead'; };
+  Actor.prototype.face = function (x, z, t) { this.yaw = G.angLerp(this.yaw, Math.atan2(x - this.root.position.x, z - this.root.position.z), t || 1); };
+  Actor.prototype.move = function (dx, dz) { var p = this.root.position, r = G.world.collide(p.x + dx, p.z + dz, this.r); p.x = r.x; p.z = r.z; return r.hit; };
+  Actor.prototype.setModel = function (look) {
+    var old = this.model; this.look = look;
+    var m = A.makeModel(look); m.position.copy(old.position); m.rotation.y = old.rotation.y;
+    G.scene.remove(old); G.scene.add(m);
+    if (this.bar) { old.remove(this.bar); m.add(this.bar); } if (this.lbl) { old.remove(this.lbl); m.add(this.lbl); }
+    this.model = this.root = m; m.userData.wType = 'x'; A.setWeapon(m, this.weapon);
+  };
+  Actor.prototype.attack = function () {
+    if (this.cd > 0 || this.dead() || this.inVeh) return false;
+    var W = G.WEAP[this.weapon] || G.WEAP.fist;
+    this.cd = W.cd; this.atkT = 0; this.atkCount = (this.atkCount || 0) + 1; this.pendingHit = 0.12; G.audio.swing();
+    return true;
+  };
+  Actor.prototype.resolveHit = function () {
+    var W = G.WEAP[this.weapon] || G.WEAP.fist, self = this, p = this.root.position, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    A.list.forEach(function (t) {
+      if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter') return;
+      if (self.kind !== 'player' && t.kind !== 'player') return;
+      var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
+      if (d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
+      t.takeHit(W.dmg * self.dmgMul, dx / d, dz / d, self);
+    });
+    if (this.kind === 'player' && G.net) G.net.tryHit(p, fx, fz, W);
+  };
+  Actor.prototype.takeHit = function (dmg, nx, nz, from) {
+    if (this.dead()) return;
+    this.hp = Math.max(0, this.hp - dmg); G.audio.hit();
+    var p = this.root.position; A.spark(p.x - nx * 0.3, 1.35, p.z - nz * 0.3);
+    this.knock = { x: nx * 5, z: nz * 5, t: 0.15 }; this.hurtT = 0.25;
+    if (this.bar && this.kind !== 'player') { this.bar.visible = true; this.barT = 5; A.setBar(this.bar, this.hp / this.maxHp); }
+    if (this.onHit) this.onHit(from);
+    if (this.hp <= 0) this.die(from);
+  };
+  Actor.prototype.die = function (from) {
+    this.state = 'dead'; this.deadT = 0; this.hp = 0; this.sit = null;
+    if (this.bar && !this.alwaysBar) this.bar.visible = false; if (this.bar && this.alwaysBar) A.setBar(this.bar, 0);
+    if (this.onDie) this.onDie(from);
+  };
+  Actor.prototype.revive = function (hp) { this.state = 'idle'; this.deadT = 0; this.hp = hp || this.maxHp; this.model.position.y = 0; };
+  Actor.prototype.animate = function (dt) {
+    if (this.knock) { this.move(this.knock.x * dt, this.knock.z * dt); this.knock.t -= dt; if (this.knock.t <= 0) this.knock = null; }
+    if (this.cd > 0) this.cd -= dt;
+    if (this.pendingHit > 0) { this.pendingHit -= dt; if (this.pendingHit <= 0) this.resolveHit(); }
+    this.root.rotation.y = this.yaw;
+    if (this.barT > 0) { this.barT -= dt; if (this.barT <= 0 && !this.alwaysBar) this.bar.visible = false; }
+    var st = { speed: this.speed, atk: -1, seat: null, dead: 0, hurt: 0, air: this.y > 0.05 };
+    if (this.state === 'dead') { this.deadT += dt; st.dead = Math.min(1, this.deadT / 0.7); }
+    else {
+      if (this.atkT >= 0) { this.atkT += dt / 0.35; if (this.atkT >= 1) this.atkT = -1; else st.atk = this.atkT; }
+      if (this.hurtT > 0) { this.hurtT -= dt; st.hurt = this.hurtT / 0.25; }
+      if (this.inVeh) { st.seat = this.seatH; st.ride = this.inVeh.T.ride; st.speed = 0; }
+      else if (this.sit != null) st.seat = this.sit;
+    }
+    A.pose(this.model, st, dt);
   };
 
   // اسم فوق الراس
@@ -77,220 +280,101 @@
     var k = txt + (color || '');
     if (!labelCache[k]) {
       var c = document.createElement('canvas'); c.width = 256; c.height = 64; var x = c.getContext('2d');
-      x.fillStyle = 'rgba(27,23,20,.75)'; x.fillRect(20, 6, 216, 52);
-      x.fillStyle = color || '#ffcc29'; x.font = 'bold 34px Cairo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
-      x.fillText(txt, 128, 34);
+      x.fillStyle = 'rgba(27,23,20,.75)'; x.beginPath(); if (x.roundRect) x.roundRect(20, 8, 216, 48, 14); else x.rect(20, 8, 216, 48); x.fill();
+      x.fillStyle = color || '#ffcc29'; x.font = 'bold 32px Cairo, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl'; x.fillText(txt, 128, 34);
       var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; labelCache[k] = t;
     }
-    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelCache[k], depthTest: true, transparent: true }));
-    s.scale.set(1.6, 0.4, 1); s.position.y = 2.35; return s;
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelCache[k], transparent: true }));
+    s.scale.set(1.5, 0.375, 1); s.position.y = 2.3; return s;
   };
 
-  // ---------- مؤثرات: كلام طاير ونجوم الدوخة ----------
-  var fx = [];
-  A.popup = function (txt, x, y, z, color) {
-    var s = A.label(txt, color || '#fff'); s.position.set(x, y, z); s.scale.set(1.2, 0.3, 1);
-    s.material = s.material.clone(); G.scene.add(s); fx.push({ s: s, t: 0 });
-  };
-  A.updateFx = function (dt) {
-    for (var i = fx.length - 1; i >= 0; i--) {
-      var f = fx[i]; f.t += dt; f.s.position.y += dt * 1.2; f.s.material.opacity = 1 - f.t;
-      if (f.t > 1) { G.scene.remove(f.s); f.s.material.dispose(); fx.splice(i, 1); }
+  // ---------- أماكن المشي ----------
+  A.sidewalkPoint = function (near, rad) {
+    var W = G.world;
+    for (var n = 0; n < 30; n++) {
+      var r = G.pick(W.roads), p = G.pick(r.smp), side = Math.random() < 0.5 ? 1 : -1, off = r.type === 'alley' ? r.w / 2 - 0.7 : r.w / 2 + 1.1;
+      var x = p.x + p.tz * side * off, z = p.z - p.tx * side * off;
+      if (near && G.dist2(x, z, near.x, near.z) > (rad || 40)) continue;
+      if (Math.abs(x) < W.LIM - 3 && Math.abs(z) < W.LIM - 3 && !W.inside(x, z, 0.5) && G.dist2(x, z, 0, 0) > 10) return { x: x, z: z };
     }
-  };
-  var starG = new THREE.OctahedronGeometry(0.09, 0);
-  function stars() {
-    var g = new THREE.Group();
-    for (var i = 0; i < 3; i++) { var m = new THREE.Mesh(starG, G.mat('star', '#ffd23a', { emissive: 0xffaa00, emissiveIntensity: 0.6 })); m.position.set(Math.cos(i * 2.1) * 0.35, 0, Math.sin(i * 2.1) * 0.35); g.add(m); }
-    return g;
-  }
-
-  // ---------- الكائن الحي (لاعب أو شخصية) ----------
-  function Actor(o) {
-    this.kind = o.kind || 'resident';
-    this.name = o.name || '';
-    this.model = A.makeModel(o.look || {});
-    this.root = this.model;
-    this.root.position.set(o.x || 0, 0, o.z || 0);
-    this.yaw = o.yaw || 0; this.root.rotation.y = this.yaw;
-    this.hp = this.maxHp = o.hp || 60;
-    this.speed = 0; this.walkT = Math.random() * 6; this.atkT = 0; this.cd = 0;
-    this.state = 'idle'; this.koT = 0; this.weapon = o.weapon || 'fist';
-    this.home = { x: o.x || 0, z: o.z || 0 }; this.target = null; this.fleeT = 0; this.talkT = 0;
-    this.id = o.id || ''; this.lines = o.lines || null; this.dmgMul = o.dmgMul || 1;
-    this.inVeh = null; this.defeated = false; this.r = 0.38;
-    A.setWeapon(this.model, this.weapon);
-    if (o.label) { this.lbl = A.label(o.label, o.labelColor); this.root.add(this.lbl); }
-    G.scene.add(this.root);
-    A.list.push(this);
-  }
-  A.Actor = Actor;
-  Actor.prototype.remove = function () {
-    G.scene.remove(this.root); var i = A.list.indexOf(this); if (i >= 0) A.list.splice(i, 1);
-  };
-  Actor.prototype.pos = function () { return this.root.position; };
-  Actor.prototype.ko = function () { return this.state === 'ko'; };
-  Actor.prototype.face = function (x, z, t) { this.yaw = G.angLerp(this.yaw, Math.atan2(x - this.root.position.x, z - this.root.position.z), t || 1); };
-  Actor.prototype.move = function (dx, dz) {
-    var p = this.root.position, r = G.world.collide(p.x + dx, p.z + dz, this.r);
-    p.x = r.x; p.z = r.z; return r.hit;
-  };
-  Actor.prototype.attack = function () {
-    if (this.cd > 0 || this.ko() || this.inVeh) return false;
-    var W = G.WEAP[this.weapon] || G.WEAP.fist;
-    this.cd = W.cd; this.atkT = 0.3; G.audio.swing(); this.atkCount = (this.atkCount || 0) + 1;
-    var self = this, p = this.root.position, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), hitAny = false;
-    A.list.forEach(function (t) {
-      if (t === self || t.ko() || t.inVeh || t.kind === 'friend') return;
-      if (self.kind !== 'player' && t.kind !== 'player') return; // الشخصيات بتضرب اللاعب بس
-      var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
-      if (d > W.range + 0.3 || d < 0.01) return;
-      if ((dx * fx + dz * fz) / d < 0.35) return;
-      t.takeHit(W.dmg * self.dmgMul, dx / d, dz / d, self); hitAny = true;
-    });
-    if (this.kind === 'player' && G.net) G.net.tryHit(p, fx, fz, W);
-    return hitAny;
-  };
-  var WORDS = ['طاخ!', 'بوم!', 'خد دي!', 'آه!'];
-  Actor.prototype.takeHit = function (dmg, nx, nz, from) {
-    if (this.ko()) return;
-    this.hp -= dmg; G.audio.hit();
-    var p = this.root.position;
-    A.popup(G.pick(WORDS), p.x, 2.1, p.z, '#fff');
-    this.knock = { x: nx * 5, z: nz * 5, t: 0.18 };
-    this.hurtT = 0.25;
-    if (this.onHit) this.onHit(from);
-    if (this.hp <= 0) this.knockOut();
-  };
-  Actor.prototype.knockOut = function () {
-    this.state = 'ko'; this.koT = this.kind === 'player' ? 2.5 : 7; this.hp = 0;
-    if (!this.stars) { this.stars = stars(); this.stars.position.y = 0.6; this.root.add(this.stars); }
-    this.stars.visible = true;
-    var p = this.root.position; A.popup('دايخ...', p.x, 1.4, p.z, '#ffd23a');
-    if (this.onKO) this.onKO();
-  };
-  Actor.prototype.wake = function () {
-    this.state = 'idle'; this.hp = this.maxHp * 0.5; if (this.stars) this.stars.visible = false;
-    this.model.userData.body.rotation.x = 0; this.model.userData.body.position.y = 0;
-  };
-  Actor.prototype.animate = function (dt) {
-    var u = this.model.userData;
-    if (this.knock) { this.move(this.knock.x * dt, this.knock.z * dt); this.knock.t -= dt; if (this.knock.t <= 0) this.knock = null; }
-    if (this.cd > 0) this.cd -= dt;
-    this.root.rotation.y = this.yaw;
-    if (this.state === 'ko') {
-      u.body.rotation.x = G.lerp(u.body.rotation.x, -Math.PI / 2, dt * 8); u.body.position.y = G.lerp(u.body.position.y, 0.2, dt * 8);
-      if (this.stars) { this.stars.rotation.y += dt * 4; this.stars.position.set(0, 0.5, -1.7); }
-      this.koT -= dt; if (this.koT <= 0 && this.kind !== 'player') this.wake();
-      return;
-    }
-    if (this.inVeh) { u.lp.rotation.x = u.rp.rotation.x = -1.3; u.la.rotation.x = u.ra.rotation.x = -1.1; u.body.position.y = this.seatY || 0; return; }
-    u.body.position.y = 0;
-    var s = this.speed;
-    if (s > 0.2) { this.walkT += dt * (2.5 + s * 1.6); var a = Math.sin(this.walkT) * Math.min(0.9, 0.25 + s * 0.12); u.lp.rotation.x = a; u.rp.rotation.x = -a; u.la.rotation.x = -a * 0.8; u.ra.rotation.x = a * 0.8; u.body.position.y = Math.abs(Math.cos(this.walkT)) * 0.05; }
-    else { u.lp.rotation.x *= 0.8; u.rp.rotation.x *= 0.8; u.la.rotation.x *= 0.8; u.ra.rotation.x = u.ra.rotation.x * 0.8; this.walkT += dt; u.la.rotation.z = Math.sin(this.walkT * 1.5) * 0.03; }
-    if (this.atkT > 0) { this.atkT -= dt; var k = 1 - this.atkT / 0.3; u.ra.rotation.x = -2.6 + k * 3.2; u.body.rotation.y = Math.sin(k * Math.PI) * -0.4; }
-    else u.body.rotation.y *= 0.8;
-    if (this.hurtT > 0) { this.hurtT -= dt; u.body.rotation.x = -0.25; } else u.body.rotation.x *= 0.8;
-    if (this.talking) { u.head.rotation.x = Math.sin(G.time * 10) * 0.06; }
+    return { x: 12, z: -10 };
   };
 
-  // ---------- مكان عشوائي على الرصيف ----------
-  A.sidewalkPoint = function () {
-    for (var n = 0; n < 20; n++) {
-      var x, z;
-      if (Math.random() < 0.5) { z = G.pick(G.world.roadsH) + G.pick([-7, 7]); x = G.rand(-108, 108); }
-      else { x = G.pick(G.world.roadsV) + G.pick([-7, 7]); z = G.rand(-108, 108); }
-      if (!G.world.inside(x, z) && G.dist2(x, z, 0, 0) > 9) return { x: x, z: z };
-    }
-    return { x: 7, z: 7 };
-  };
-
-  // ---------- الذكاء البسيط ----------
   var RES_LOOKS = [
-    { shirt: '#e9e2d0', robe: true, mustache: true, hat: '#f2f0ea' },
-    { shirt: '#6e4b8b', pants: '#333' }, { shirt: '#2f6b3a', pants: '#4b3b2b', cap: '#c8442e' },
-    { shirt: '#3a3a3a', robe: true, hair: '#2a1f18' }, { shirt: '#c95b2e', pants: '#2b2b33', mustache: true },
-    { shirt: '#6b8fa8', pants: '#1b2340' }, { shirt: '#8a6a4a', robe: true, beard: true, hat: '#e8e2cf' }
+    { shirt: '#e9e2d0', robe: true, mustache: true, hat: '#f2f0ea', longSleeve: true }, { shirt: '#6e4b8b', pants: '#333' }, { shirt: '#2f6b3a', pants: '#4b3b2b', cap: '#c8442e' },
+    { shirt: '#3a3a3a', robe: true, longSleeve: true, hair: '#2a1f18' }, { shirt: '#c95b2e', pants: '#2b2b33', mustache: true }, { shirt: '#6b8fa8', pants: '#1b2340' },
+    { shirt: '#8a6a4a', robe: true, beard: true, hat: '#e8e2cf', longSleeve: true }, { shirt: '#e9c46a', pants: '#2b3f6b', hair: '#2a1a10' }, { shirt: '#b3261e', vest: '#222', pants: '#222' },
+    { shirt: '#2d4a7a', robe: true, longSleeve: true, hair: '#111', beard: true, beardC: '#666' }
   ];
-  var CHAT = ['صباح الفل يا معلم', 'إزيك يا بطل، منور المنطقة', 'الدنيا حر النهارده', 'وسّع يا عم الطريق', 'ربنا يسهلها', 'إنت ابن الحاج؟ ما شاء الله كبرت', 'الواد ده كان مسجون؟ بس جدع والله'];
-  A.spawnResident = function () {
-    var p = A.sidewalkPoint();
-    var a = new Actor({ kind: 'resident', x: p.x, z: p.z, look: G.pick(RES_LOOKS), hp: 40 });
-    a.target = A.sidewalkPoint();
-    a.chat = G.pick(CHAT);
-    a.onHit = function (from) { this.fleeT = 6; if (from !== G.player) return; G.game.crime(1, 'ضربت حد من أهل المنطقة'); G.S.rep = Math.max(0, G.S.rep - 1); };
+  A.spawnResident = function (near) {
+    var p = A.sidewalkPoint(near, 70);
+    var a = new Actor({ kind: 'resident', x: p.x, z: p.z, look: G.pick(RES_LOOKS), hp: 60 });
+    a.target = A.sidewalkPoint(a.root.position, 35);
+    a.onHit = function (from) { this.fleeT = 8; if (from === G.player && G.S.wantedLv === 0) G.game.crime(1, 'ضربت حد من أهل المنطقة'); };
+    a.onDie = function (from) { if (from === G.player) { G.game.crime(2, 'قتلت واحد من أهل المنطقة!'); G.S.rep = Math.max(0, G.S.rep - 3); } };
     return a;
   };
   A.spawnPolice = function (x, z, chase) {
-    var a = new Actor({ kind: 'police', x: x, z: z, hp: 70, weapon: 'khashaba', dmgMul: 0.4, look: { shirt: '#f2f0ea', pants: '#1b2340', cap: '#1b2340', mustache: true }, label: chase ? '' : '' });
+    var a = new Actor({ kind: 'police', x: x, z: z, hp: 110, weapon: 'shoma', dmgMul: 0.45, look: { shirt: '#f2f0ea', pants: '#1b2340', cap: '#1b2340', mustache: true, shoes: '#111' } });
     a.chase = !!chase; a.patrol = { x: x, z: z };
     a.onHit = function (from) { if (from === G.player) G.game.crime(1, 'ضربت عسكري!'); };
+    a.onDie = function (from) { if (from === G.player) G.game.crime(2, 'قتلت عسكري!'); };
     return a;
   };
-  A.spawnGang = function (x, z, boss) {
+  A.spawnGang = function (x, z, boss, name) {
     var a = new Actor({
-      kind: 'gang', x: x, z: z, hp: boss ? 160 : 55, weapon: boss ? 'sanga' : G.pick(['khashaba', 'matwa', 'fist']), dmgMul: boss ? 0.55 : 0.35,
-      look: boss ? { shirt: '#111', pants: '#111', beard: true, hair: '#000' } : { shirt: G.pick(['#5a1f1f', '#2d2d2d', '#3b2a4f']), pants: '#1c1c1c', cap: G.pick(['#111', '', '#5a1f1f']) },
-      label: boss ? 'الشبح' : 'عصابة الشبح', labelColor: '#ff7a5c'
+      kind: 'gang', x: x, z: z, hp: boss ? 220 : 90, weapon: boss ? 'sanga' : G.pick(['khashaba', 'matwa', 'shoma', 'fist']), dmgMul: boss ? 0.6 : 0.4,
+      look: boss ? { shirt: '#111', pants: '#111', beard: true, hair: '#000', vest: '#5a1f1f' } : { shirt: G.pick(['#5a1f1f', '#2d2d2d', '#3b2a4f', '#4a3a20']), pants: '#1c1c1c', cap: G.pick(['#111', '', '#5a1f1f']) },
+      label: name || (boss ? 'الشبح' : ''), labelColor: '#ff7a5c', showBar: !!boss || !!name
     });
-    a.aggro = true;
-    return a;
+    a.aggro = true; return a;
   };
 
-  var tmp = { x: 0, z: 0 };
+  // ---------- الذكاء ----------
   A.update = function (dt) {
-    var P = G.player, pp = P.root.position, W = G.S.wantedLv;
-    var pv = P.inVeh, cull = G.Q[G.qualityLevel()].far * 0.55;
+    var P = G.player, pp = P.root.position, Wl = G.S.wantedLv, pv = P.inVeh, cull = G.Q[G.qualityLevel()].far * 0.55;
     for (var i = A.list.length - 1; i >= 0; i--) {
-      var a = A.list[i];
-      if (a === P) continue;
+      var a = A.list[i]; if (a === P) continue;
       var p = a.root.position, dpx = pp.x - p.x, dpz = pp.z - p.z, dp = Math.sqrt(dpx * dpx + dpz * dpz);
-      // تفادي الأداء: الشخصيات البعيدة جدًا بتتحرك أبطأ في التحديث
-      if (dp > 90 && a.kind === 'resident') { a.root.visible = false; continue; }
-      a.root.visible = dp < cull || (a.kind === 'friend' && dp < 70);
-      if (a.ko()) { a.animate(dt); continue; }
+      a.root.visible = dp < cull || (a.kind === 'friend' && dp < 70) || a.alwaysBar;
+      if (a.dead()) {
+        a.animate(dt);
+        if ((a.kind === 'resident' || a.kind === 'police') && a.deadT > 14) { a.root.position.y -= dt * 0.4; if (a.deadT > 17) { a.remove(); if (a.kind === 'resident') A.spawnResident(pp); } }
+        continue;
+      }
+      if (dp > 110 && a.kind === 'resident') { a.remove(); A.spawnResident(pp); continue; }
       a.speed = 0;
       if (a.kind === 'resident') {
-        if (a.fleeT > 0) {
-          a.fleeT -= dt; var fl = Math.atan2(-dpx, -dpz); a.yaw = G.angLerp(a.yaw, fl, dt * 6); a.speed = 5;
-        } else {
+        if (a.fleeT > 0) { a.fleeT -= dt; a.yaw = G.angLerp(a.yaw, Math.atan2(-dpx, -dpz), dt * 6); a.speed = 5.5; }
+        else {
           var tx = a.target.x - p.x, tz = a.target.z - p.z, td = Math.sqrt(tx * tx + tz * tz);
-          if (td < 1.2) a.target = A.sidewalkPoint();
-          a.yaw = G.angLerp(a.yaw, Math.atan2(tx, tz), dt * 4); a.speed = 1.4;
-          if (dp < 3 && !pv) { a.speed = 0; a.face(pp.x, pp.z, dt * 5); }
+          if (td < 1.2) a.target = A.sidewalkPoint(p, 35);
+          a.yaw = G.angLerp(a.yaw, Math.atan2(tx, tz), dt * 4); a.speed = 1.35;
+          if (dp < 2.6 && !pv) { a.speed = 0; a.face(pp.x, pp.z, dt * 5); }
         }
       } else if (a.kind === 'police') {
-        if (W > 0 && (dp < 45 || a.chase)) {
-          a.chase = true;
-          a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 8); a.speed = dp > 1.2 ? 5.6 : 0;
-          if (dp < 1.6 && !P.ko() && Math.random() < dt * 2) a.attack();
+        if (Wl > 0 && (dp < 45 || a.chase)) {
+          a.chase = true; a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 8); a.speed = dp > 1.3 ? 5.4 : 0;
+          if (dp < 1.8 && !P.dead() && Math.random() < dt * 1.5) a.attack();
         } else {
           a.chase = false;
           var hx = a.patrol.x - p.x, hz = a.patrol.z - p.z, hd = Math.sqrt(hx * hx + hz * hz);
-          if (hd > 2) { a.yaw = G.angLerp(a.yaw, Math.atan2(hx, hz), dt * 4); a.speed = 1.5; }
-          else if (dp < 4) a.face(pp.x, pp.z, dt * 4);
+          if (hd > 2) { a.yaw = G.angLerp(a.yaw, Math.atan2(hx, hz), dt * 4); a.speed = 1.5; } else if (dp < 4) a.face(pp.x, pp.z, dt * 4);
         }
       } else if (a.kind === 'gang') {
-        if (a.aggro && dp < 30 && !P.ko()) {
+        if (a.aggro && dp < 32 && !P.dead()) {
           a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 7);
-          if (dp > 1.4) a.speed = pv ? 5 : 3.6; else if (Math.random() < dt * 1.6) a.attack();
-        } else if (a.defeated && dp < 25) { a.yaw = G.angLerp(a.yaw, Math.atan2(-dpx, -dpz), dt * 5); a.speed = 3; }
-      } else if (a.kind === 'friend') {
-        if (dp < 5) a.face(pp.x, pp.z, dt * 4); else a.yaw = G.angLerp(a.yaw, a.baseYaw || 0, dt * 2);
-        if (a.follow) {
-          var fx2 = a.follow.x - p.x, fz2 = a.follow.z - p.z, fd = Math.sqrt(fx2 * fx2 + fz2 * fz2);
-          if (fd > 0.6) { a.yaw = G.angLerp(a.yaw, Math.atan2(fx2, fz2), dt * 6); a.speed = Math.min(4, fd); }
+          if (dp > 1.5) a.speed = pv ? 5 : 3.8; else if (Math.random() < dt * 1.4) a.attack();
         }
+      } else if (a.kind === 'friend') {
+        if (dp < 5 && a.sit == null) a.face(pp.x, pp.z, dt * 4); else a.yaw = G.angLerp(a.yaw, a.baseYaw || 0, dt * 2);
       }
       if (a.speed > 0) {
         var hit = a.move(Math.sin(a.yaw) * a.speed * dt, Math.cos(a.yaw) * a.speed * dt);
-        if (hit && a.kind === 'resident') a.target = A.sidewalkPoint();
+        if (hit && a.kind === 'resident') a.target = A.sidewalkPoint(p, 35);
       }
       a.animate(dt);
     }
   };
-  A.clearKind = function (kind) {
-    for (var i = A.list.length - 1; i >= 0; i--) if (A.list[i].kind === kind) A.list[i].remove();
-  };
+  A.clearKind = function (kind) { for (var i = A.list.length - 1; i >= 0; i--) if (A.list[i].kind === kind) A.list[i].remove(); };
 })();
