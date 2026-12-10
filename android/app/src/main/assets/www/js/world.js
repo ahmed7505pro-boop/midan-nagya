@@ -164,7 +164,10 @@
     { n: 'h18', w: 5, p: [[135, -95], [112, -118], [100, -145]] },
     { n: 'h19', w: 5, p: [[-100, 100], [-80, 130], [-58, 141], [-30, 136], [0, 150]] },
     { n: 'h20', w: 5, p: [[0, 150], [30, 145], [62, 156], [84, 146]] },
-    { n: 'h21', w: 5, p: [[100, 100], [125, 112], [150, 100], [165, 70], [160, 35]] }
+    { n: 'h21', w: 5, p: [[100, 100], [125, 112], [150, 100], [165, 70], [160, 35]] },
+    // ميدان فيكتوريا (حتة العصابات) وميدان الساعة (حتة الأغنيا)
+    { n: 'v1', w: 8, p: [[-100, -100], [-118, -110], [-132, -118]] },
+    { n: 'c1', w: 8, p: [[-100, 100], [-117, 110], [-131, 118]] }
   ];
   W.roads = []; W.nodes = {}; W.roadByName = {};
   function nkey(p) { return Math.round(p[0]) + ',' + Math.round(p[1]); }
@@ -525,7 +528,7 @@
     W.places.secret1 = secretShop('h3', 'مخزن عم شوقي');
     W.places.secret2 = secretShop('h11', 'ورشة بلية الحداد');
     // ---- مخزن الشبح ----
-    hideout();
+    hideout(); victoria(); clockSquare();
     // ---- المحطة اللي البطل بينزل فيها ----
     f = fr('n1', 0.35, 1, 1.5); reserveF(f, -3, 3, -3, 1);
     f.add(CYL6, '#3b3b40', 2, 1.4, -1, 0, 0.12, 2.8, 0.12); f.add(BOX, '#2f5fa7', 2, 2.9, -1, 0, 1.2, 0.6, 0.08);
@@ -704,6 +707,83 @@
     g.add(BOX, '#6b4a2f', 3, 0.75, -5, 0, 2, 0.08, 1.2);
     W.places.hideout = { x: f.P(0, 1.5).x, z: f.P(0, 1.5).z, name: 'مخزن الشبح', inside: g.P(0, -5), bag: g.P(4, -8), yard: f.P(0, -10), f: f, g: g };
     W.places.hideout.spots = [f.P(-6, -6), f.P(6, -8), f.P(-8, -11), f.P(8, -4), g.P(-4, -4)];
+  }
+  // ================= ميدان فيكتوريا: حتة العصابات وقفص الجولات =================
+  function victoria() {
+    var C = { x: -160, z: -140 }, f = new Frame({ x: C.x, z: C.z, ry: 0 }), i;
+    reserveF(f, -32, 32, -32, 32);
+    f.add(BOX, '#3a3634', 0, 0.03, 0, 0, 62, 0.04, 62);
+    for (i = 0; i < 14; i++) f.add(BOX, '#2c2927', G.rand(-28, 28), 0.055, G.rand(-28, 28), Math.random() * 3, G.rand(2, 6), 0.02, G.rand(0.2, 0.5));
+    var GR = ['#e8443a', '#3d9be9', '#f0c419', '#9b59b6', '#2ecc71', '#ff7f50', '#ffffff'];
+    function wall(x0, x1, z0, z1) {
+      var cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, lw = Math.abs(x1 - x0), ld = Math.abs(z1 - z0);
+      f.add(BOX, '#5d5550', cx, 1.6, cz, 0, lw + 0.1, 3.2, ld + 0.1); f.box(x0, x1, z0, z1, 'w');
+      var horiz = lw > ld, L = horiz ? lw : ld;
+      for (var g = 0; g < L / 2.2; g++) { // جرافيتي
+        if (Math.random() < 0.35) continue;
+        var t = -L / 2 + 1 + g * 2.2, gw = G.rand(0.8, 1.9), gh = G.rand(0.5, 1.6), gy = G.rand(0.8, 2.3), col = G.pick(GR);
+        [-1, 1].forEach(function (sd) { if (horiz) f.add(BOX, col, cx + t, gy, cz + sd * (ld / 2 + 0.07), 0, gw, gh, 0.03); else f.add(BOX, col, cx + sd * (lw / 2 + 0.07), gy, cz + t, 0, 0.03, gh, gw); });
+      }
+    }
+    wall(-31, 31, -31.3, -30.7); wall(-31.3, -30.7, -31, 31); wall(-31, 31, 30.7, 31.3);
+    wall(30.7, 31.3, -31, 4); wall(30.7, 31.3, 26, 31); // مدخل من ناحية الشارع
+    // قفص الجولات
+    var A = { x: 0, z: -8 }, H = 11;
+    f.add(BOX, '#b89a6a', A.x, 0.06, A.z, 0, H * 2, 0.04, H * 2);
+    function fence(x0, x1, z0, z1) {
+      var horiz = Math.abs(x1 - x0) > Math.abs(z1 - z0), L = horiz ? Math.abs(x1 - x0) : Math.abs(z1 - z0), n = Math.round(L / 0.55);
+      for (var k = 0; k <= n; k++) { var t = k / n; f.add(BOX, k % 5 ? '#8f969c' : '#55595d', x0 + (x1 - x0) * t, 1.7, z0 + (z1 - z0) * t, 0, k % 5 ? 0.05 : 0.14, 3.4, k % 5 ? 0.05 : 0.14); }
+      f.add(BOX, '#55595d', (x0 + x1) / 2, 3.4, (z0 + z1) / 2, 0, horiz ? L : 0.1, 0.1, horiz ? 0.1 : L); f.add(BOX, '#55595d', (x0 + x1) / 2, 0.3, (z0 + z1) / 2, 0, horiz ? L : 0.1, 0.08, horiz ? 0.08 : L);
+      f.box(Math.min(x0, x1) - 0.1, Math.max(x0, x1) + 0.1, Math.min(z0, z1) - 0.1, Math.max(z0, z1) + 0.1, 'w');
+    }
+    fence(-H, H, A.z - H, A.z - H); fence(-H, -H, A.z - H, A.z + H); fence(H, H, A.z - H, A.z + H);
+    fence(-H, -2.2, A.z + H, A.z + H); fence(2.2, H, A.z + H, A.z + H);
+    [[-H, A.z - H], [H, A.z - H], [-H, A.z + H], [H, A.z + H]].forEach(function (q) { f.add(CYL6, '#333', q[0], 4.2, q[1], 0, 0.15, 1.6, 0.15); f.add(SPH, '#fff3c4', q[0], 5.1, q[1], 0, 0.5, 0.5, 0.5); });
+    f.sign('قفص الجولات', 0, 4.4, A.z + H + 0.1, 6, '#111', '#e8443a');
+    // براميل نار وكنب قديم
+    [[20, -20], [-22, 18], [22, 20], [-24, -24], [8, 20]].forEach(function (q) { f.add(CYL, '#4a3a2a', q[0], 0.5, q[1], 0, 0.8, 1, 0.8); f.add(SPH, '#ff8a1e', q[0], 1.15, q[1], 0, 0.7, 0.6, 0.7); f.add(SPH, '#ffd25a', q[0], 1.3, q[1], 0, 0.35, 0.45, 0.35); f.circle(q[0], q[1], 0.5); });
+    [[-24, 2], [24, -8]].forEach(function (q) { f.add(BOX, '#5a2d2d', q[0], 0.4, q[1], Math.PI / 2, 2.4, 0.5, 0.9); f.add(BOX, '#5a2d2d', q[0] + (q[0] < 0 ? -0.35 : 0.35), 0.85, q[1], Math.PI / 2, 2.4, 0.6, 0.2); f.box(q[0] - 0.5, q[0] + 0.5, q[1] - 1.2, q[1] + 1.2, 'prop'); });
+    f.sign('ميدان فيكتوريا', 31.5, 4.2, 15, 7, '#1b1b1b', '#ffcc29');
+    var E1 = f.P(28, 15);
+    W.places.victoria = { x: C.x, z: C.z, name: 'ميدان فيكتوريا', c: C, front: E1, cage: f.P(A.x, A.z), cageH: H, gate: f.P(A.x, A.z + H + 2.5),
+      inside: [f.P(0, A.z + 6), f.P(0, A.z - 6)], gangSpots: [f.P(20, -2), f.P(-20, 14), f.P(-18, -24)] };
+  }
+  // ================= ميدان الساعة: حتة هادية وبيوت أغنيا =================
+  function clockSquare() {
+    var C = { x: -158, z: 142 }, f = new Frame({ x: C.x, z: C.z, ry: 0 }), i;
+    reserveF(f, -32, 32, -32, 32);
+    f.add(BOX, '#e7dfcf', 0, 0.03, 0, 0, 62, 0.04, 62);
+    f.add(new THREE.CylinderGeometry(8.5, 8.5, 0.12, 24), '#5d9a40', 0, 0.08, 0, 0, 1, 1, 1);
+    f.add(new THREE.CylinderGeometry(9.2, 9.2, 0.2, 24), '#c9bba0', 0, 0.06, 0, 0, 1, 1, 1);
+    // برج الساعة
+    f.add(BOX, '#cdbb98', 0, 1, 0, 0, 3.6, 2, 3.6); f.add(BOX, '#ebe0c8', 0, 8, 0, 0, 2.4, 12, 2.4); f.add(BOX, '#d9c9a8', 0, 15.5, 0, 0, 3.2, 3.2, 3.2);
+    f.add(new THREE.ConeGeometry(0.5, 1, 4), '#4f8f7a', 0, 18.4, 0, Math.PI / 4, 4.4, 2.8, 4.4);
+    [[0, 1.62, 0], [0, -1.62, Math.PI], [1.62, 0, Math.PI / 2], [-1.62, 0, -Math.PI / 2]].forEach(function (q) {
+      f.add(CYL, '#fbfaf5', q[0], 15.5, q[1], q[2], 2.2, 0.08, 2.2, Math.PI / 2);
+      var nx = Math.sin(q[2]) * 0.06, nz = Math.cos(q[2]) * 0.06;
+      f.add(BOX, '#111', q[0] + nx, 15.85, q[1] + nz, q[2], 0.08, 0.75, 0.03); f.add(BOX, '#111', q[0] + nx + Math.cos(q[2]) * 0.25, 15.5, q[1] + nz - Math.sin(q[2]) * 0.25, q[2], 0.55, 0.08, 0.03);
+    });
+    f.circle(0, 0, 2.2);
+    for (i = 0; i < 6; i++) { var a = i * Math.PI / 3; palm(C.x + Math.cos(a) * 6.5, C.z + Math.sin(a) * 6.5); W.circles.push({ x: C.x + Math.cos(a) * 6.5, z: C.z + Math.sin(a) * 6.5, r: 0.35 }); }
+    for (i = 0; i < 4; i++) { var b = i * Math.PI / 2 + Math.PI / 4, bx = Math.cos(b) * 11, bz = Math.sin(b) * 11; f.add(BOX, '#6b4a2f', bx, 0.45, bz, -b, 2.2, 0.1, 0.6); f.add(BOX, '#333', bx, 0.22, bz, -b, 2, 0.44, 0.1); }
+    // فيلات حوالين الميدان
+    var V = [[-20, -21, 0], [0, -22, 0], [20, -21, 0], [-22, 0, Math.PI / 2], [-20, 21, Math.PI], [2, 22, Math.PI], [21, 22, Math.PI]];
+    V.forEach(function (v, k) {
+      var ry = Math.atan2(-v[0], -v[1]), vf = new Frame({ x: C.x + v[0], z: C.z + v[1], ry: ry }), col = G.pick(['#f4efe4', '#efe3c8', '#f2e6d8', '#e8eef0']);
+      // الفيلا: لوكال +z ناحية الميدان
+      var p = vf.P(0, -4);
+      building(p.x, p.z, vf.yaw, 9, 7, 2, col, { plain: true, style: k % 5 });
+      vf.add(new THREE.ConeGeometry(0.5, 1, 4), G.pick(['#b5452a', '#a0522d', '#8b3a2a']), 0, 6.2 + 1.2, -4, Math.PI / 4, 13.2, 2.4, 10.4);
+      vf.add(BOX, '#3d7a3a', 0, 0.06, 1.2, 0, 9, 0.06, 3.4); // جنينة
+      vf.add(BOX, '#d8cfbd', -4.6, 0.5, 1.2, 0, 0.25, 1, 3.6); vf.add(BOX, '#d8cfbd', 4.6, 0.5, 1.2, 0, 0.25, 1, 3.6);
+      vf.add(BOX, '#d8cfbd', -3, 0.5, 2.9, 0, 3.4, 1, 0.25); vf.add(BOX, '#d8cfbd', 3, 0.5, 2.9, 0, 3.4, 1, 0.25);
+      vf.box(-4.75, -4.45, -0.5, 3, 'w'); vf.box(4.45, 4.75, -0.5, 3, 'w'); vf.box(-4.7, -1.3, 2.75, 3.05, 'w'); vf.box(1.3, 4.7, 2.75, 3.05, 'w');
+      vf.add(SPH, '#3f7f30', -3.2, 0.9, 1.4, 0, 1.4, 1.4, 1.4); vf.add(SPH, '#3f7f30', 3.2, 0.9, 1.4, 0, 1.2, 1.2, 1.2);
+      vf.add(BOX, '#6b4a2f', 0, 1.15, -0.47, 0, 1.3, 2.3, 0.08); vf.add(BOX, '#e2b93b', 0.45, 1.15, -0.4, 0, 0.08, 0.08, 0.06);
+      var dp = vf.P(0, 0.35); W.houses.push({ id: W.houses.length, x: dp.x, z: dp.z, yaw: vf.yaw, rich: true });
+    });
+    f.sign('ميدان الساعة', 31.5, 4.2, -14, 7, '#f4efe4', '#2b4f7a');
+    W.places.clock = { x: C.x, z: C.z, name: 'ميدان الساعة', front: f.P(28, -14), peaceful: true };
   }
   function palm(x, z) {
     add(CYL6, '#7a5a3a', x, 2.2, z, 0, 0.35, 4.4, 0.35, 0.05, 0);

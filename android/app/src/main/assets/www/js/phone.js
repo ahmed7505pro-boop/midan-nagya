@@ -35,6 +35,7 @@
     guard: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>',
     houses: '<path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/>',
     gang: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 19c0-3 3-5 6-5s6 2 6 5zM10 19c0-3 3-5 6-5s6 2 6 5z"/>',
+    report: '<path d="M12 2l2 4 4.5.5-3.3 3 1 4.5L12 11.8 7.8 14l1-4.5L5.5 6.5 10 6z"/><path d="M6 16h12v5H6z"/>',
     estate: '<path d="M4 21V7l8-4v18zm10 0V10h6v11zM6 9h2v2H6zm0 4h2v2H6zm4-4h0zm-4 0"/><path d="M8 9h2v2H8zm0 4h2v2H8z" fill="#0004"/>'
   };
   function icon(k) { return '<svg viewBox="0 0 24 24" fill="#fff">' + (IC[k] || '') + '</svg>'; }
@@ -49,7 +50,7 @@
   function clock() { var h = Math.floor(G.S.time), m = Math.floor((G.S.time - h) * 60); return G.num(h) + ':' + (m < 10 ? '٠' : '') + G.num(m); }
   function apps() {
     var c = G.S.career, a = [['msgs', 'رسايل', '#25b45a', 'رسايل'], ['uber', 'أوبر', '#222222', 'أوبر'], ['me', 'حسابي', '#3d7fe0', 'أنا']];
-    if (c === 'groom') a.push(['jobs', 'شغلانات', '#f0a500', 'شغل']);
+    if (c === 'groom') { a.push(['jobs', 'شغلانات', '#f0a500', 'شغل']); a.push(['report', 'بلّغ', '#2c5aa0', 'بلاغ']); }
     if (c === 'dealer') { a.push(['drug', 'البضاعة', '#9b3b8a', 'بضاعة']); a.push(['guard', 'الحراسة', '#4a5866', 'حماية']); }
     a.push(['houses', 'بيوت فاضية', '#e0503a', 'بيوت']);
     a.push(['gang', 'العصابة', '#c26a1c', 'عصابة']);
@@ -119,6 +120,14 @@
     },
     paySal: function () { G.S.gangPaid = !G.S.gangPaid; G.ui.toast(G.S.gangPaid ? 'هتدفع رواتب كل يوم.. الرجالة بقوا أقوى' : 'وقفت الرواتب.. ممكن حد منهم يسيبك'); gangScreen(); },
     disband: function () { G.S.gang = 0; G.actors.clearGang(); gangScreen(); },
+    // ---------- بلّغ (عريس الجنة) ----------
+    report: function () { reportScreen(); },
+    rep: function (i) {
+      var L = reportList(), e = L[+i]; if (!e) return;
+      Ph.reported = Ph.reported || {}; Ph.reported[e.key] = G.time;
+      if (e.a) G.actors.reportNPC(e.a); else if (e.id) G.net.report(e.id);
+      G.audio.ok(); G.ui.toast('بلّغت عن ' + e.n + '.. الشرطة في الطريق'); reportScreen();
+    },
     // ---------- العقارات ----------
     estate: function () { estateScreen(); },
     buyEst: function (k) {
@@ -128,6 +137,17 @@
     }
   };
   var GMAX = 4, UP = [0, 6000, 15000];
+  function reportList() {
+    var out = [], P = G.player, rp = Ph.reported || {};
+    (P.attackers || []).forEach(function (x, i) { if (G.time - x.t < 90 && !x.a.dead() && x.a.root.parent) out.push({ a: x.a, n: x.a.labelTxt || (x.a.kind === 'gang' ? 'واحد من العصابة' : 'واحد من الشارع'), t: x.t, key: 'a' + x.a.uid }); });
+    var H = G.net.hitBy ? G.net.hitBy() : {};
+    Object.keys(H).forEach(function (id) { if (G.time - H[id].t < 90) out.push({ id: id, n: H[id].n, t: H[id].t, key: 'p' + id }); });
+    return out.map(function (e) { e.done = rp[e.key] && G.time - rp[e.key] < 60; return e; });
+  }
+  function reportScreen() {
+    var L = reportList();
+    screen('بلّغ', '<p>أي حد ضربك في آخر دقيقة ونص هيظهر هنا. بلّغ عنه والشرطة تيجي عليه.</p>' + (L.length ? L.map(function (e, i) { return '<div class="row"><div class="info">' + E(e.n) + '<small>ضربك من ' + G.num(Math.round(G.time - e.t)) + ' ثانية</small></div><button data-a="rep" data-i="' + i + '"' + (e.done ? ' disabled' : '') + '>' + (e.done ? 'اتبلّغ' : 'بلّغ') + '</button></div>'; }).join('') : '<p>محدش ضربك الفترة اللي فاتت.</p>'), true);
+  }
   Ph.ESTATE = [
     { k: 'room', n: 'أوضة فوق السطح', p: 8000, inc: 300 },
     { k: 'flat', n: 'شقة في نجيّة', p: 25000, inc: 1000 },
@@ -165,7 +185,7 @@
   var ride = null;
   function dests() {
     var P = G.world.places, out = [];
-    ['home', 'naseya', 'cafe', 'market', 'garage', 'hospital', 'police', 'tuktuk', 'saqr', 'asafra', 'souq', 'hideout'].forEach(function (k) { var p = P[k]; if (p) out.push({ n: p.name, x: (p.front || p).x, z: (p.front || p).z }); });
+    ['home', 'naseya', 'cafe', 'market', 'garage', 'hospital', 'police', 'tuktuk', 'saqr', 'asafra', 'souq', 'hideout', 'victoria', 'clock'].forEach(function (k) { var p = P[k]; if (p) out.push({ n: p.name, x: (p.front || p).x, z: (p.front || p).z }); });
     return out;
   }
   function fare(d) { var pp = G.player.root.position; return Math.round(10 + G.dist2(pp.x, pp.z, d.x, d.z) * 0.35); }

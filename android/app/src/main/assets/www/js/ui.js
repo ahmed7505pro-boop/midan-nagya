@@ -34,7 +34,8 @@
     if (last.m !== S.money) { $('money').textContent = G.num(S.money) + ' ج'; last.m = S.money; }
     if (last.r !== S.rep) { $('rep').textContent = 'السمعة: ' + G.num(S.rep); last.r = S.rep; }
     var hp = G.player ? Math.max(0, G.player.hp) : 100;
-    if (last.h !== Math.round(hp)) { $('hpI').style.width = hp + '%'; last.h = Math.round(hp); }
+    var hpp = G.player ? hp / (G.player.maxHp || 100) * 100 : 100;
+    if (last.h !== Math.round(hpp)) { $('hpI').style.width = hpp + '%'; last.h = Math.round(hpp); }
     var h = Math.floor(S.time), mnt = Math.floor((S.time - h) * 60 / 10) * 10, tag = h < 12 ? 'ص' : 'م', h12 = h % 12 || 12;
     var ck = G.num(h12) + ':' + (mnt < 10 ? '٠' : '') + G.num(mnt) + ' ' + tag;
     if (last.c !== ck) { $('clock').textContent = ck; last.c = ck; }
@@ -240,7 +241,7 @@
     Object.keys(G.WEAP).forEach(function (k) {
       if (k === 'fist') return; var W = G.WEAP[k], has = G.S.weapons.indexOf(k) >= 0;
       h += '<div class="row"><div class="info">' + E(W.name) + '<small>' + (W.gun ? 'سلاح نار — مداه ' + G.num(W.range) + ' متر' : 'قوة الضربة ' + G.num(W.dmg)) + (has ? ' — معاك' : '') + '</small></div>' +
-        (G.S.career === 'dealer' && k !== 'matwa' && k !== 'pistol' ? '<button class="alt" disabled>ممنوع على الديلر</button>' : has ? '<button class="alt" data-a="eq" data-i="' + k + '">امسكها</button>' : '<button data-a="buy" data-i="' + k + '"' + (G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
+        (has ? '<button class="alt" data-a="eq" data-i="' + k + '">امسكها</button>' : '<button data-a="buy" data-i="' + k + '"' + (G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
       if (W.gun && has) h += '<div class="row"><div class="info">طلقات ' + E(W.name) + '<small>معاك ' + G.num((G.S.ammo || {})[k] || 0) + ' — العلبة فيها ' + G.num(W.ammo) + '</small></div><button data-a="ammo" data-i="' + k + '"' + (G.S.money < W.ammoPrice ? ' disabled' : '') + '>' + G.num(W.ammoPrice) + ' ج</button></div>';
     });
     U.modal(h + CLOSE, {
@@ -285,7 +286,7 @@
   };
   // ---------- شريط الأسلحة السريع (٣ تحت الشاشة) ----------
   function quickList() {
-    var S = G.S, ok = function (k) { return S.weapons.indexOf(k) >= 0 && (S.career !== 'dealer' || k === 'matwa' || k === 'pistol'); }, q = (S.quick || []).filter(ok);
+    var S = G.S, ok = function (k) { return S.weapons.indexOf(k) >= 0; }, q = (S.quick || []).filter(ok);
     if (!S.quick) S.weapons.forEach(function (k) { if (q.length < 3 && k !== 'fist' && ok(k)) q.push(k); });
     S.quick = q; return q;
   }
@@ -405,9 +406,9 @@
   };
   // ---------- اختيار المهنة ----------
   U.CAREERS = {
-    groom: { n: 'عريس جنة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. وتقدر تسرق البيوت وتثبّت الناس في الشارع.', c: '#2f8f5e' },
-    dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٤ بودي جارد وتطوّرهم. وتقدر تسرق بيوت، ولو معاك بضاعة تفاصل عم شوقي في المسروقات. عيبها: مش هتقدر تشيل غير مطوة ومسدس.', c: '#7a2d5a' },
-    sarsagy: { n: 'سرسجي', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه.', c: '#c8442e' }
+    groom: { n: 'عريس جنة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. الشرطة متقدرش تأذيك، وعندك تطبيق «بلّغ» تبلّغ بيه الشرطة على أي حد يضربك. وتقدر تسرق البيوت وتعمل عصابة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. وتقدر تسرق البيوت وتثبّت الناس في الشارع.', c: '#2f8f5e' },
+    dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٤ بودي جارد وتطوّرهم، وتمسك أي سلاح، وتسرق بيوت وتفاصل عم شوقي في المسروقات', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٤ بودي جارد وتطوّرهم. وتقدر تسرق بيوت، ولو معاك بضاعة تفاصل عم شوقي في المسروقات. عيبها: مش هتقدر تشيل غير مطوة ومسدس.', c: '#7a2d5a' },
+    sarsagy: { n: 'سرسجي', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. صحتك أعلى من الكل (٢٢٥ بدل ١٠٠). ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه.', c: '#c8442e' }
   };
   U.career = function (done) {
     var h = '<h2>اختار مهنتك</h2><p>المهنة بتحدد شغلك والتطبيقات اللي على موبايلك. مش هتقدر تغيّرها غير بلعبة جديدة.</p>';

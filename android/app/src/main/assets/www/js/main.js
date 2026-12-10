@@ -76,9 +76,12 @@
   }
 
   // ---------- البطل ----------
+  // السرسجي صحته أعلى من الباقي
+  game.maxHp = function () { return G.S.career === 'sarsagy' ? 225 : 100; };
+  game.applyCareer = function () { var P = G.player; if (!P) return; var m = game.maxHp(); if (P.maxHp !== m) { P.maxHp = m; P.hp = m; } };
   function makePlayer() {
-    var P = new G.actors.Actor({ kind: 'player', x: G.S.pos[0], z: G.S.pos[2], hp: 100, look: game.playerLook() });
-    P.hp = G.S.hp || 100; P.r = 0.36;
+    var mh = game.maxHp(), P = new G.actors.Actor({ kind: 'player', x: G.S.pos[0], z: G.S.pos[2], hp: mh, look: game.playerLook() });
+    P.maxHp = mh; P.hp = Math.min(mh, G.S.hp || mh); P.r = 0.36;
     P.onDie = function () { P.koWait = 2.8; };
     P.onHit = function () { P.lastHurt = G.time; };
     G.player = P; game.equip(G.S.equipped);
@@ -114,7 +117,6 @@
   };
   game.equip = function (k) {
     if (G.S.weapons.indexOf(k) < 0) k = 'fist';
-    if (G.S.career === 'dealer' && k !== 'fist' && k !== 'matwa' && k !== 'pistol') { if (G.ui && G.player) G.ui.toast('الديلر مايشيلش غير مطوة ومسدس'); k = G.S.weapons.indexOf('matwa') >= 0 ? 'matwa' : 'fist'; }
     G.S.equipped = k; G.player.weapon = k; G.actors.setWeapon(G.player.model, k);
     if (G.ui && G.ui.quick) G.ui.quick();
   };
@@ -144,6 +146,7 @@
   };
   var lastCrimeT = -99, decayT = 0;
   game.crime = function (n, msg, report) {
+    if (G.fight && G.fight.on) return;
     var seen = game.witnessed(n >= 2 ? 40 : 30);
     if (!seen && !(report && Math.random() < report) && G.S.wantedLv === 0) return;
     if (G.S.wantedLv === 0 && msg) G.ui.toast(msg + ' — الحكومة ورا منك!');
@@ -174,19 +177,21 @@
     respawn(G.world.places.police.spawn, 'اتمسكت!', 'الحكومة خدت ' + G.num(lost) + ' ج' + lostW + '.. وطلعت بكفالة');
   };
   function playerKO() {
+    if (G.fight && G.fight.on) { G.fight.lose(); return; }
     var hs = G.world.places.hospital.spawn;
     if (G.player.lastHitPvp) { G.player.lastHitPvp = false; respawn(hs, 'صاحبك خلّص عليك!', 'رجعت من المستشفى.. ردّها له'); return; }
     G.story.fail('مُت', true);
     var lost = Math.floor(G.S.money * 0.15); G.S.money -= lost;
     respawn(hs, 'مُت!', 'صحيت في المستشفى ودفعت ' + G.num(lost) + ' ج علاج');
   }
+  game.respawn = function (p, title, msg) { respawn(p, title, msg); };
   function respawn(p, title, msg) {
     game.mode = 'fade';
     if (G.veh.cur) game.exitVehicle(true);
     G.ui.fade(true);
     setTimeout(function () {
       game.setWanted(0);
-      var P = G.player; P.revive(100); P.hp = 100;
+      var P = G.player; P.revive(game.maxHp()); P.hp = P.maxHp = game.maxHp();
       P.root.position.set(p.x, 0, p.z); P.knock = null;
       G.actors.clearKind('gang');
       G.ui.big(title, 2500); G.ui.toast(msg, 4000);
@@ -296,11 +301,11 @@
         if (Math.random() < 0.06) o = { n: 'كيس دهب', c: '#ffd34d', s: [0.3, 0.25, 0.3], v: [1500, 2500] }; // نادر
         var m = new THREE.Mesh(new THREE.BoxGeometry(o.s[0], o.s[1], o.s[2]), new THREE.MeshLambertMaterial({ color: o.c, emissive: 0x222211 }));
         m.position.set(sp.p.x, sp.top + o.s[1] / 2 + 0.01, sp.p.z); scene.add(m);
-        rob.loot.push({ n: o.n, v: Math.round(G.rand(o.v[0], o.v[1]) / 5) * 5, x: sp.p.x, z: sp.p.z, m: m });
+        rob.loot.push({ n: o.n, v: Math.round(G.rand(o.v[0], o.v[1]) * (h.rich ? 2.5 : 1) / 5) * 5, x: sp.p.x, z: sp.p.z, m: m });
       });
       var P = G.player; P.root.position.set(W.inside_entry.x, 0, W.inside_entry.z); P.yaw = Math.PI; camYaw = Math.PI; camInit = false;
       G.ui.fade(false); game.mode = 'play'; G.audio.ambient(false);
-      G.ui.big(day ? 'خلي بالك.. أصحاب البيت ممكن يرجعوا' : 'البيت فاضي', 2000);
+      G.ui.big(h.rich ? 'فيلا ناس أغنيا!' : day ? 'خلي بالك.. أصحاب البيت ممكن يرجعوا' : 'البيت فاضي', 2000);
     }, 900);
   }
   function takeLoot(l) {
@@ -340,7 +345,7 @@
     game.mode = 'fade'; G.ui.fade(true);
     setTimeout(function () {
       var h = G.S.time; G.S.time = (h >= 18 || h < 6) ? 7 : (h + 4) % 24;
-      G.player.hp = 100; G.save(true); G.ui.fade(false); game.mode = 'play';
+      G.player.hp = G.player.maxHp; G.save(true); G.ui.fade(false); game.mode = 'play';
       G.ui.big('نمت وارتحت', 1800); G.ui.toast('اتحفظت اللعبة');
     }, 1100);
   }
@@ -382,7 +387,7 @@
       if (I.jump && P.y <= gy + 0.001) { P.vy = 5.6; G.audio.swing(); }
       if (P.y > gy || P.vy > 0) { P.vy -= 16 * dt; P.y = Math.max(gy, P.y + P.vy * dt); if (P.y === gy) P.vy = 0; }
       P.root.position.y = P.y;
-      if (G.time - (P.lastHurt || -99) > 6 && P.hp < 100) P.hp = Math.min(100, P.hp + dt * 1.5);
+      if (G.time - (P.lastHurt || -99) > 6 && P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + dt * 1.5 * P.maxHp / 100);
     }
     I.atk = false; I.jump = false; I.aimT = false;
     if (v) P.aiming = false;
@@ -495,7 +500,7 @@
     if (fresh) { G.S = G.newState(); G.store.del('midan_save_v2'); } else G.load();
     resetWorld();
     $('menu').classList.add('hide');
-    if (fresh) { game.openCreator(function () { if (G.player) game.refreshLook(); G.ui.career(function () { G.phone.welcome(); startIntro(); }); }); }
+    if (fresh) { game.openCreator(function () { if (G.player) game.refreshLook(); G.ui.career(function () { game.applyCareer(); G.actors.respawnFollowers(); G.phone.welcome(); startIntro(); }); }); }
     else if (!G.S.introDone) startIntro();
     else { game.mode = 'play'; $('hud').classList.remove('hide'); G.ui.big('ميدان نجيّة', 1500); camInit = false; camYaw = G.player.yaw; }
     fpsT = 0; fpsN = 0; fpsChecked = false;
@@ -549,7 +554,7 @@
     } else {
       if (!paused) {
         var nt = G.S.time + dt * 24 / 600; if (nt >= 24) { G.S.days = (G.S.days || 0) + 1; G.phone.newDay(); } G.S.time = nt % 24;
-        updatePlayer(dt); updateBreak(dt); updateRob(dt); G.phone.update(dt); G.actors.update(dt); G.actors.updateBalls(dt); G.actors.updateAnimals(dt); G.veh.update(dt); G.story.update(dt); policeUpdate(dt);
+        updatePlayer(dt); updateBreak(dt); updateRob(dt); G.phone.update(dt); G.actors.update(dt); G.actors.updateBalls(dt); G.actors.updateAnimals(dt); G.veh.update(dt); G.story.update(dt); G.fight.update(dt); policeUpdate(dt);
         hornT -= dt; if (hornT <= 0) { hornT = G.rand(4, 10); G.audio.farHorn(); }
         G.actors.updateFx(dt); G.actors.updateTracers(dt);
       } else if (G.veh.cur) G.audio.engine(true, 0, G.veh.cur.type);
@@ -577,7 +582,7 @@
     G.world.setupLights(scene);
     G.world.build(scene);
     buildPrison(); buildPreviewSet();
-    G.story.spawnNpcs();
+    G.story.spawnNpcs(); G.fight.init();
     G.setupInput(); G.ui.bind();
     game.applyQuality();
     $('load').classList.add('hide');

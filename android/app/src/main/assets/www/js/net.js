@@ -94,8 +94,8 @@
   function onHostData(c, m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 's' && m.s) states[c.peer] = clean(m.s);
-    else if (m.t === 'hit' || m.t === 'loot') {
-      if (m.to === myId) { if (m.t === 'hit') receiveHit(m); else gotLoot(m); }
+    else if (m.t === 'hit' || m.t === 'loot' || m.t === 'report') {
+      if (m.to === myId) { if (m.t === 'hit') receiveHit(m); else if (m.t === 'loot') gotLoot(m); else gotReport(m); }
       else if (conns[m.to]) conns[m.to].send(m);
     }
   }
@@ -109,6 +109,7 @@
     }
     if (m.t === 'hit' && m.to === myId) receiveHit(m);
     if (m.t === 'loot' && m.to === myId) gotLoot(m);
+    if (m.t === 'report' && m.to === myId) gotReport(m);
   }
   // البيانات الجاية من الناس تانيين: نقبل أرقام ونصوص قصيرة بس
   function num(v, d) { v = +v; return isFinite(v) ? v : d; }
@@ -220,7 +221,7 @@
     var d = G.clamp(num(m.d, 0), 0, 30), nx = G.clamp(num(m.nx, 0), -1, 1), nz = G.clamp(num(m.nz, 0), -1, 1);
     if (G.veh.cur || G.player.ko()) return;
     G.player.lastHitPvp = true; G.player.takeHit(d, nx, nz, null);
-    if (typeof m.from === 'string' && N.remotes[m.from]) foe = { id: m.from, t: G.time };
+    if (typeof m.from === 'string' && N.remotes[m.from]) { foe = { id: m.from, t: G.time }; hitBy[m.from] = { t: G.time, n: N.remotes[m.from].name || 'لاعب' }; }
     // السرسجي اللي قتلك بياخد ٤٫٥٪ من فلوسك
     if (G.player.dead() && m.c === 1 && typeof m.from === 'string') {
       var amt = Math.min(100000, Math.floor(G.S.money * 0.045));
@@ -229,7 +230,11 @@
   }
 
   // اللاعب اللي ضربك أو ضربته: الحراسة والعصابة بيهجموا عليه
-  var foe = null;
+  var foe = null, hitBy = {};
+  N.hitBy = function () { Object.keys(hitBy).forEach(function (k) { if (!N.remotes[k]) delete hitBy[k]; }); return hitBy; };
+  // بلاغ من عريس جنة على لاعب ضربه
+  N.report = function (id) { sendTo(id, { t: 'report', to: id, n: G.settings.name || 'لاعب' }); };
+  function gotReport(m) { G.game.setWanted(Math.max(G.S.wantedLv, 3)); G.ui.toast(String(m.n || 'لاعب').slice(0, 14) + ' بلّغ عنك! الشرطة جاية'); }
   N.posOf = function (id) { var r = id && N.active() && N.remotes[id]; if (!r || !r.tgt || r.tgt.k || r.tgt.v) return null; return { x: r.cur.x, z: r.cur.z }; };
   N.attacker = function () {
     if (!foe || !N.active() || G.time - foe.t > 20) return null;

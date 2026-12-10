@@ -306,8 +306,9 @@
   };
 
   // ---------- الكائن الحي ----------
+  var UID = 0;
   function Actor(o) {
-    this.kind = o.kind || 'resident'; this.name = o.name || '';
+    this.kind = o.kind || 'resident'; this.name = o.name || ''; this.uid = ++UID; this.labelTxt = o.label || '';
     this.look = o.look || {};
     this.model = this.root = A.makeModel(this.look);
     this.root.position.set(o.x || 0, 0, o.z || 0);
@@ -391,6 +392,8 @@
     A.list.forEach(function (t) {
       if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid') return;
       if (self.kind === 'guard') { if (t !== self.target) return; }
+      else if (self.hunt) { if (t !== self.hunt) return; }
+      else if (self.arena) { if (t !== self.foeT) return; }
       else if (self.kind !== 'player' && t.kind !== 'player') return;
       if (self.kind === 'player' && t.kind === 'guard') return;
       var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
@@ -401,6 +404,9 @@
   };
   Actor.prototype.takeHit = function (dmg, nx, nz, from) {
     if (this.dead()) return;
+    // عريس الجنة: الشرطة متقدرش تأذيه
+    if (this.kind === 'player' && G.S.career === 'groom' && from && from.kind === 'police') return;
+    if (this.kind === 'player' && from && from.root && from.kind !== 'police') { var L = this.attackers || (this.attackers = []); L = this.attackers = L.filter(function (x) { return x.a !== from; }); L.unshift({ a: from, t: G.time }); if (L.length > 5) L.pop(); }
     this.hp = Math.max(0, this.hp - dmg); G.audio.hit();
     var p = this.root.position; A.spark(p.x - nx * 0.3, 1.35, p.z - nz * 0.3);
     this.knock = { x: nx * 5, z: nz * 5, t: 0.15 }; this.hurtT = 0.25;
@@ -522,6 +528,11 @@
           a.yaw = G.angLerp(a.yaw, Math.atan2(tx, tz), dt * 4); a.speed = 1.35;
           if (dp < 2.6 && !pv) { a.speed = 0; a.face(pp.x, pp.z, dt * 5); }
         }
+      } else if (a.kind === 'police' && a.hunt) {
+        // عسكري جاي على حد اتبلّغ عنه
+        var ht = a.hunt;
+        if (ht.dead() || !ht.root.parent) { a.huntDone = (a.huntDone || 0) + dt; if (a.huntDone > 12) { a.remove(); continue; } }
+        else { var hq = ht.root.position, hdx = hq.x - p.x, hdz = hq.z - p.z, hdd = Math.sqrt(hdx * hdx + hdz * hdz); a.yaw = G.angLerp(a.yaw, Math.atan2(hdx, hdz), dt * 8); if (hdd > 1.3) a.speed = 5.5; if (hdd < 1.9 && Math.random() < dt * 2.5) a.attack(); if (hdd > 60) { a.root.position.set(hq.x + 6, 0, hq.z + 6); } }
       } else if (a.kind === 'police') {
         if (Wl > 0 && (dp < 45 || a.chase)) {
           a.chase = true; a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 8); a.speed = dp > 1.3 ? 4.8 : 0;
@@ -531,6 +542,12 @@
           var hx = a.patrol.x - p.x, hz = a.patrol.z - p.z, hd = Math.sqrt(hx * hx + hz * hz);
           if (hd > 2) { a.yaw = G.angLerp(a.yaw, Math.atan2(hx, hz), dt * 4); a.speed = 1.5; } else if (dp < 4) a.face(pp.x, pp.z, dt * 4);
         }
+      } else if (a.kind === 'gang' && a.arena) {
+        // جولة في القفص: يضرب أقرب واحد مننا (إنت أو عصابتك أو حراستك)
+        var bt = null, bd2 = 1e9;
+        A.list.forEach(function (e) { if (e.dead() || !(e === P || e.kind === 'guard')) return; var d2 = G.dist2(e.root.position.x, e.root.position.z, p.x, p.z); if (d2 < bd2) { bd2 = d2; bt = e; } });
+        a.foeT = bt;
+        if (bt) { var eq = bt.root.position; a.yaw = G.angLerp(a.yaw, Math.atan2(eq.x - p.x, eq.z - p.z), dt * 8); if (bd2 > 1.4) a.speed = 4.6; if (bd2 < 1.9 && Math.random() < dt * 2) a.attack(); }
       } else if (a.kind === 'gang') {
         if (a.aggro && dp < 32 && !P.dead()) {
           a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 7);
@@ -579,7 +596,8 @@
         else { var ka = Math.atan2(a.home.x - bp.x, a.home.z - bp.z) + G.rand(-1.6, 1.6), kp = G.rand(3, 6); bl.vx = Math.sin(ka) * kp; bl.vz = Math.cos(ka) * kp; a.atkT = 0; }
         if (dp < 2) { a.face(pp.x, pp.z, dt * 4); a.speed = 0; }
       } else if (a.kind === 'friend') {
-        if (dp < 5 && a.sit == null) a.face(pp.x, pp.z, dt * 4); else a.yaw = G.angLerp(a.yaw, a.baseYaw || 0, dt * 2);
+        if (a.walkTo) { var wx = a.walkTo.x - p.x, wz = a.walkTo.z - p.z, wd = Math.sqrt(wx * wx + wz * wz); if (wd > 0.4) { a.yaw = G.angLerp(a.yaw, Math.atan2(wx, wz), dt * 6); a.speed = a.walkSp || 3; } else { a.walkTo = null; if (a.onArrive) { var cb = a.onArrive; a.onArrive = null; cb(); } } }
+        else if (dp < 5 && a.sit == null) a.face(pp.x, pp.z, dt * 4); else a.yaw = G.angLerp(a.yaw, a.baseYaw || 0, dt * 2);
       }
       if (a.speed > 0) {
         var hit = a.move(Math.sin(a.yaw) * a.speed * dt, Math.cos(a.yaw) * a.speed * dt);
@@ -609,6 +627,7 @@
   };
   // واحد من العصابة: سلاح وشكل عشوائي، والسرعة واحدة للكل
   A.GANG_W = ['satoor', 'saif', 'sanga', 'matwa', 'satoor', 'saif'];
+  A.gangMember = function (x, z) { return gangMember(x, z); };
   function gangMember(x, z) {
     var paid = !!G.S.gangPaid;
     var g = new Actor({ kind: 'guard', x: x, z: z, hp: paid ? 200 : 140, weapon: G.pick(A.GANG_W), dmgMul: paid ? 1.3 : 1,
@@ -628,7 +647,7 @@
     return out;
   }
   A.callGang = function (victim, remoteId) {
-    var n = G.S.gang || 0; if (!n) return;
+    var n = G.S.gang || 0; if (!n || (G.fight && G.fight.on)) return;
     var c = victim ? victim.root.position : (G.net.posOf(remoteId) || G.player.root.position);
     var have = A.list.filter(function (a) { return a.role === 'gang' && !a.dead(); });
     have.forEach(function (a) { a.leaving = false; a.target = victim; a.remoteId = remoteId; a.calledT = G.time; });
@@ -636,6 +655,12 @@
     var sp = gangSpots(c, need);
     for (var i = 0; i < need; i++) { var g = gangMember(sp[i].x, sp[i].z); g.target = victim; g.remoteId = remoteId; g.calledT = G.time; }
 
+  };
+  // بلاغ عريس الجنة: عساكر بيجوا على اللي ضربه
+  A.reportNPC = function (t) {
+    var q = t.root.position;
+    for (var i = 0; i < 2; i++) { var s = A.sidewalkPoint(q, 14), c = A.spawnPolice(s.x, s.z, false); c.hunt = t; c.dmgMul = 1.2; }
+    if (t.kind === 'resident') t.fleeT = 0;
   };
   A.clearGang = function () { for (var k = A.list.length - 1; k >= 0; k--) if (A.list[k].role === 'gang') A.list[k].remove(); };
   // ---------- عيال بيلعبوا كورة ----------
