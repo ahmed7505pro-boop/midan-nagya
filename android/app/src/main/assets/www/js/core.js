@@ -40,7 +40,7 @@ G.newState = function () {
   return {
     money: 50, rep: 0, hp: 100, time: 9, introDone: false,
     pos: [0, 0, -96], weapons: ['fist'], equipped: 'fist', unlocked: ['fist'],
-    vehicles: [], clothes: { shirt: '#3d6fb6', pants: '#2b2b33', cap: '' },
+    vehicles: [], clothes: { shirt: '#3d6fb6', pants: '#2b2b33', cap: '' }, ammo: {}, stolen: [], robbed: {}, days: 0,
     done: {}, wantedLv: 0
   };
 };
@@ -126,6 +126,7 @@ G.audio = (function () {
   return {
     init: init, setVol: setVol, engine: engine, siren: sirenOn, ambient: ambient, farHorn: farHorn,
     hit: function () { noise(0.18, 0.5, 700); tone(140, 0.15, 'square', 0.15, 60); },
+    bang: function (big) { noise(big ? 0.35 : 0.2, big ? 0.9 : 0.7, big ? 1600 : 2600); tone(big ? 90 : 160, 0.12, 'square', 0.2, 40); },
     swing: function () { noise(0.12, 0.15, 2500); },
     coin: function () { tone(880, 0.08, 'square', 0.12); setTimeout(function () { tone(1320, 0.12, 'square', 0.12); }, 80); },
     horn: function (k) { var f = k === 'tuktuk' ? 620 : k === 'bike' ? 700 : 400; tone(f, 0.35, 'square', 0.12); tone(f * 1.26, 0.35, 'square', 0.08); },

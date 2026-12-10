@@ -72,7 +72,6 @@
   function spawnPatrol() {
     var pl = G.world.places, ps = pl.police.spawn;
     G.actors.spawnPolice(ps.x + 2, ps.z, false); G.actors.spawnPolice(ps.x - 2, ps.z, false);
-    var a = G.world.onRoad('n3', 0.85, 1, 1.2); G.actors.spawnPolice(a.x, a.z, false);
     var b = G.world.onRoad('a1', 0.9, 1, 1.2); G.actors.spawnPolice(b.x, b.z, false);
   }
 
@@ -98,11 +97,11 @@
   game.setWanted = function (lv) {
     lv = G.clamp(lv, 0, 5); var prev = G.S.wantedLv; G.S.wantedLv = lv; lostT = 0;
     if (lv > prev) {
-      var need = Math.min(1 + lv, 5), have = G.actors.list.filter(function (a) { return a.kind === 'police' && a.extra && !a.ko(); }).length;
+      var need = Math.min(lv, 3), have = G.actors.list.filter(function (a) { return a.kind === 'police' && a.extra && !a.ko(); }).length;
       var pp = G.player.root.position;
       for (var i = have; i < need; i++) {
         var a = Math.random() * 6.28, x = pp.x + Math.cos(a) * 32, z = pp.z + Math.sin(a) * 32, n = 0;
-        while ((G.world.inside(x, z) || Math.abs(x) > 115 || Math.abs(z) > 115) && n++ < 20) { a += 0.4; x = pp.x + Math.cos(a) * 32; z = pp.z + Math.sin(a) * 32; }
+        while ((G.world.inside(x, z) || Math.abs(x) > 190 || Math.abs(z) > 190) && n++ < 20) { a += 0.4; x = pp.x + Math.cos(a) * 32; z = pp.z + Math.sin(a) * 32; }
         var p = G.actors.spawnPolice(x, z, true); p.extra = true;
       }
     }
@@ -110,7 +109,15 @@
     else G.audio.siren(true);
     G.veh.updatePolice(lv);
   };
-  game.crime = function (n, msg) {
+  // الحكومة بتتحرك بس لو حد منهم شافك (أو بلاغ من الناس أحيانًا)
+  game.witnessed = function (rad) {
+    var pp = G.player.root.position; rad = rad || 30;
+    if (G.actors.list.some(function (a) { return a.kind === 'police' && !a.dead() && G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z) < rad; })) return true;
+    return G.veh.policeCars.some(function (v) { return G.dist2(v.root.position.x, v.root.position.z, pp.x, pp.z) < rad + 10; });
+  };
+  game.crime = function (n, msg, report) {
+    var seen = game.witnessed(n >= 2 ? 40 : 30);
+    if (!seen && !(report && Math.random() < report) && G.S.wantedLv === 0) return;
     if (G.S.wantedLv === 0 && msg) G.ui.toast(msg + ' — الحكومة ورا منك!');
     game.setWanted(G.S.wantedLv + n);
   };
@@ -120,9 +127,9 @@
     G.actors.list.forEach(function (a) { if (a.kind === 'police' && !a.ko()) near = Math.min(near, G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z)); });
     G.veh.policeCars.forEach(function (v) { near = Math.min(near, G.dist2(v.root.position.x, v.root.position.z, pp.x, pp.z) - 1.5); });
     var v = G.veh.cur, slow = !v || Math.abs(v.speed) < 2;
-    if (!P.ko() && slow && near < (v ? 3.5 : 1.4)) { bustT += dt; if (bustT > (v ? 2 : 1.3)) return game.busted(); }
+    if (!P.ko() && slow && near < (v ? 3 : 1.3)) { bustT += dt; if (bustT > (v ? 3 : 2.2)) return game.busted(); }
     else bustT = Math.max(0, bustT - dt);
-    if (near > 38) { lostT += dt; if (lostT > 12) { lostT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تتوه منك' : 'تهت منهم! الحكومة سابتك'); } }
+    if (near > 28) { lostT += dt; if (lostT > 7) { lostT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تتوه منك' : 'تهت منهم! الحكومة سابتك'); } }
     else lostT = 0;
   }
   game.busted = function () {
@@ -189,6 +196,7 @@
   function findInteract() {
     var P = G.player, pp = P.root.position;
     if (G.veh.cur) return { k: 'exit', label: 'انزل' };
+    if (!rob) for (var hi2 = 0; hi2 < G.world.houses.length; hi2++) { var hh = G.world.houses[hi2]; if (G.dist2(pp.x, pp.z, hh.x, hh.z) < 1.6) return G.S.robbed[hh.id] === G.S.days ? { k: 'locked', label: 'اتسرق' } : { k: 'house', h: hh, label: 'اكسر' }; }
     var best = null, bd = 2.8;
     Object.keys(G.story.npcs).forEach(function (id) {
       var n = G.story.npcs[id]; if (!n.root.visible) return;
@@ -198,6 +206,14 @@
       var st = G.story.cur(), m = G.story.offerFor(best.id);
       var lab = (st && st.t === 'talk' && st.npc === best.id) || m ? 'كلّم' : best.shop ? 'اشتري' : 'كلّم';
       return { k: 'npc', n: best, label: lab };
+    }
+    if (rob) {
+      if (G.dist2(pp.x, pp.z, G.world.inside_exit.x, G.world.inside_exit.z) < 1.4) return { k: 'robexit', label: 'اخرج' };
+      for (var li = 0; li < rob.loot.length; li++) { var lt = rob.loot[li]; if (G.dist2(pp.x, pp.z, lt.x, lt.z) < 2.2) return { k: 'loot', l: lt, label: 'خد' }; }
+      return null;
+    }
+    for (var hi = 0; hi < G.world.houses.length; hi++) {
+      var hs = G.world.houses[hi]; if (G.dist2(pp.x, pp.z, hs.x, hs.z) < 2.2) return G.S.robbed[hs.id] === G.S.days ? { k: 'locked', label: 'اتسرق' } : { k: 'house', h: hs, label: 'اكسر' };
     }
     var hb = G.world.places.homeBed; if (hb && G.dist2(pp.x, pp.z, hb.x, hb.z) < 2.6) return { k: 'bed', label: 'نام' };
     var v = G.veh.nearest(pp.x, pp.z, 2.6);
@@ -210,7 +226,64 @@
     else if (t.k === 'npc') G.story.talkTo(t.n);
     else if (t.k === 'veh') game.enterVehicle(t.v);
     else if (t.k === 'bed') sleep();
+    else if (t.k === 'house') startBreak(t.h);
+    else if (t.k === 'locked') G.ui.toast('البيت ده اتسرق النهارده.. جرّب بكرة');
+    else if (t.k === 'loot') takeLoot(t.l);
+    else if (t.k === 'robexit') leaveHouse(false);
   }
+  // ---------- سرقة البيوت ----------
+  var rob = null, brk = null;
+  function startBreak(h) {
+    if (G.S.wantedLv) { G.ui.toast('مش وقته.. الحكومة وراك'); return; }
+    brk = { h: h, t: 0 }; G.ui.toast('بتكسر الباب... خليك واقف'); G.audio.hit();
+  }
+  function updateBreak(dt) {
+    if (!brk) return;
+    var pp = G.player.root.position;
+    if (G.dist2(pp.x, pp.z, brk.h.x, brk.h.z) > 2.6 || G.veh.cur) { brk = null; G.ui.toast('سبت الباب'); return; }
+    brk.t += dt; G.ui.objective('بتكسر الباب ' + G.num(Math.min(100, brk.t / 2.2 * 100)) + '٪');
+    if (Math.floor(brk.t * 3) !== Math.floor((brk.t - dt) * 3)) G.audio.hit();
+    if (brk.t >= 2.2) { var h = brk.h; brk = null; enterHouse(h); }
+  }
+  function enterHouse(h) {
+    game.mode = 'fade'; G.ui.fade(true);
+    setTimeout(function () {
+      var W = G.world, day = G.S.time > 7 && G.S.time < 19;
+      rob = { h: h, t: day ? 40 : 55, alarm: day ? 0.55 : 0.2, loot: [], got: 0 };
+      W.lootSpots.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 3 + Math.floor(Math.random() * 2)).forEach(function (sp) {
+        var m = new THREE.Mesh(new THREE.BoxGeometry(sp.s[0], sp.s[1], sp.s[2]), new THREE.MeshLambertMaterial({ color: sp.c, emissive: 0x222211 }));
+        m.position.set(sp.p.x, sp.y, sp.p.z); scene.add(m);
+        rob.loot.push({ n: sp.n, v: sp.v || Math.round(G.rand(150, 400)), x: sp.p.x, z: sp.p.z, m: m });
+      });
+      var P = G.player; P.root.position.set(W.inside_entry.x, 0, W.inside_entry.z); P.yaw = Math.PI; camYaw = Math.PI; camInit = false;
+      G.ui.fade(false); game.mode = 'play'; G.audio.ambient(false);
+      G.ui.big(day ? 'خلي بالك.. أصحاب البيت ممكن يرجعوا' : 'البيت فاضي', 2000);
+    }, 900);
+  }
+  function takeLoot(l) {
+    G.S.stolen = G.S.stolen || []; G.S.stolen.push({ n: l.n, v: l.v }); scene.remove(l.m); rob.loot.splice(rob.loot.indexOf(l), 1); rob.got++;
+    G.audio.coin(); G.ui.toast('خدت ' + l.n + ' (' + G.num(l.v) + ' ج)');
+  }
+  function updateRob(dt) {
+    if (!rob) return;
+    rob.t -= dt; G.ui.objective('سرّق واخرج بسرعة'); G.ui.timer(rob.t);
+    if (rob.t <= 0) leaveHouse(true);
+  }
+  function leaveHouse(late) {
+    var r = rob; if (!r) return; rob = null;
+    game.mode = 'fade'; G.ui.fade(true);
+    setTimeout(function () {
+      r.loot.forEach(function (l) { scene.remove(l.m); });
+      G.S.robbed[r.h.id] = G.S.days;
+      var P = G.player; P.root.position.set(r.h.x, 0, r.h.z); P.yaw = r.h.yaw; camYaw = r.h.yaw; camInit = false;
+      G.ui.fade(false); game.mode = 'play'; G.audio.ambient(true); G.ui.timer(null); G.ui.objective(null);
+      if (late) { game.setWanted(Math.max(G.S.wantedLv, 2)); G.ui.big('الجيران بلغوا!', 2000); }
+      else if (r.got && Math.random() < r.alarm) { game.setWanted(Math.max(G.S.wantedLv, 1)); G.ui.toast('واحد من الجيران شافك وبلّغ!'); }
+      else if (r.got) G.ui.toast('خرجت نضيف.. بيع المسروقات عند عم شوقي أو بلية', 3500);
+      G.save(true);
+    }, 900);
+  }
+  game.inHouse = function () { return !!rob; };
   function sleep() {
     if (G.S.wantedLv) { G.ui.toast('مش هتعرف تنام والحكومة وراك'); return; }
     game.mode = 'fade'; G.ui.fade(true);
@@ -388,10 +461,10 @@
       G.actors.update(dt); G.veh.update(dt);
     } else {
       if (!paused) {
-        G.S.time = (G.S.time + dt * 24 / 600) % 24;
-        updatePlayer(dt); G.actors.update(dt); G.actors.updateBalls(dt); G.actors.updateAnimals(dt); G.veh.update(dt); G.story.update(dt); policeUpdate(dt);
+        var nt = G.S.time + dt * 24 / 600; if (nt >= 24) { G.S.days = (G.S.days || 0) + 1; } G.S.time = nt % 24;
+        updatePlayer(dt); updateBreak(dt); updateRob(dt); G.actors.update(dt); G.actors.updateBalls(dt); G.actors.updateAnimals(dt); G.veh.update(dt); G.story.update(dt); policeUpdate(dt);
         hornT -= dt; if (hornT <= 0) { hornT = G.rand(4, 10); G.audio.farHorn(); }
-        G.actors.updateFx(dt);
+        G.actors.updateFx(dt); G.actors.updateTracers(dt);
       } else if (G.veh.cur) G.audio.engine(true, 0, G.veh.cur.type);
       updateCamera(paused ? 0 : dt);
       G.world.setTime(G.S.time, scene, G.player.root.position);

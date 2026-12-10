@@ -252,7 +252,7 @@
   };
   Vh.policeCars = [];
   Vh.updatePolice = function (lv) {
-    var want = lv >= 2 ? Math.min(lv - 1, 2) : 0;
+    var want = lv >= 3 ? (lv >= 5 ? 2 : 1) : 0;
     while (Vh.policeCars.length < want) {
       var pp = G.player.root.position, p = { x: pp.x, z: pp.z };
       for (var n = 0; n < 16; n++) { var a = Math.random() * 6.28; p = { x: pp.x + Math.cos(a) * 45, z: pp.z + Math.sin(a) * 45 }; if (G.world.isRoad(p.x, p.z) && !G.world.inside(p.x, p.z) && Math.abs(p.x) < 190 && Math.abs(p.z) < 190) break; }

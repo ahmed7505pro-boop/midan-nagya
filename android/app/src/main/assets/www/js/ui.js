@@ -31,6 +31,10 @@
     var h = Math.floor(S.time), mnt = Math.floor((S.time - h) * 60 / 10) * 10, tag = h < 12 ? 'ص' : 'م', h12 = h % 12 || 12;
     var ck = G.num(h12) + ':' + (mnt < 10 ? '٠' : '') + G.num(mnt) + ' ' + tag;
     if (last.c !== ck) { $('clock').textContent = ck; last.c = ck; }
+    var W = G.WEAP[S.equipped], at = W && W.gun ? 'طلقات: ' + G.num((S.ammo || {})[S.equipped] || 0) : '';
+    if (last.a !== at) { $('ammo').textContent = at; $('ammo').classList.toggle('hide', !at); last.a = at; }
+    var lv = (S.stolen || []).reduce(function (t, x) { return t + x.v; }, 0), lt = lv ? 'مسروقات: ' + G.num(lv) + ' ج' : '';
+    if (last.l !== lt) { $('loot').textContent = lt; $('loot').classList.toggle('hide', !lt); last.l = lt; }
     var w = S.wantedLv; if (last.w !== w) { $('wanted').textContent = w ? '★'.repeat(w) + '☆'.repeat(5 - w) : ''; last.w = w; }
   };
 
@@ -46,7 +50,8 @@
     if (!G.world.mini || !G.player) return;
     if (mc.width < 40 || (U._fitT = (U._fitT || 0) + 1) % 20 === 0) fitMini();
     var big = G.$('mini').classList.contains('big'), S = mc.width, src = G.world.mini, W = G.world, u = S / 260;
-    var pp = G.player.root.position, k = src.width / W.MAPW, span = big ? W.MAPW : 95; // متر ظاهر في الخريطة
+    var pp = G.player.root.position, k = src.width / W.MAPW, span = big ? W.MAPW : 95;
+    if (pp.x > 260) { mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S); mx.fillStyle = '#ffcc29'; mx.font = 'bold ' + Math.round(16 * u) + 'px Cairo'; mx.textAlign = 'center'; mx.direction = 'rtl'; mx.fillText('جوه البيت', S / 2, S / 2); return; } // متر ظاهر في الخريطة
     var cx = big ? 0 : pp.x, cz = big ? 0 : pp.z, sc = S / span;
     mx.save(); mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S);
     var sx = (cx - span / 2 + W.MAPW / 2) * k, sz = (cz - span / 2 + W.MAPW / 2) * k;
@@ -73,6 +78,7 @@
       if (m && !G.story.active && (!m.repeat || id === 'sona' || id === 'saqr')) dot(n.root.position.x, n.root.position.z, '#7affb0', 6);
     });
     G.actors.list.forEach(function (a) { if (a.dead()) return; if (a.kind === 'police' && a.chase) dot(a.root.position.x, a.root.position.z, '#4f7bff', 4); if (a.kind === 'gang') dot(a.root.position.x, a.root.position.z, '#ff5c4a', 4); });
+    if (!big) W.houses.forEach(function (h) { if (G.S.robbed[h.id] === G.S.days) return; var q = pt(h.x, h.z); if (q[0] < 0 || q[1] < 0 || q[0] > S || q[1] > S) return; mx.fillStyle = '#3fae2a'; mx.fillRect(q[0] - 4 * u, q[1] - 4 * u, 8 * u, 8 * u); mx.strokeStyle = '#000'; mx.lineWidth = 1.5 * u; mx.strokeRect(q[0] - 4 * u, q[1] - 4 * u, 8 * u, 8 * u); });
     G.veh.policeCars.forEach(function (v) { dot(v.root.position.x, v.root.position.z, '#4f7bff', 5); });
     G.story.cans.forEach(function (c) { dot(c.position.x, c.position.z, '#ff3b3b', 4); });
     if (G.net && G.net.remotes) Object.keys(G.net.remotes).forEach(function (kk) { var r = G.net.remotes[kk]; dot(r.cur.x, r.cur.z, '#ff9de2', 5); });
@@ -179,13 +185,18 @@
   }
   U.secret = function (title) {
     var h = '<h2>' + E(title || 'مخزن سري') + '</h2><p>بيع وشرا من غير أسئلة. معاك ' + G.num(G.S.money) + ' ج</p>';
+    var st = G.S.stolen || [], sv = st.reduce(function (t, x) { return t + x.v; }, 0);
+    if (sv) h += '<div class="row"><div class="info">بيع المسروقات<small>' + E(st.map(function (x) { return x.n; }).join('، ')) + '</small></div><button data-a="sell">' + G.num(sv) + ' ج</button></div>';
     Object.keys(G.WEAP).forEach(function (k) {
       if (k === 'fist') return; var W = G.WEAP[k], has = G.S.weapons.indexOf(k) >= 0;
-      h += '<div class="row"><div class="info">' + E(W.name) + '<small>قوة الضربة ' + G.num(W.dmg) + (has ? ' — معاك' : '') + '</small></div>' +
+      h += '<div class="row"><div class="info">' + E(W.name) + '<small>' + (W.gun ? 'سلاح نار — مداه ' + G.num(W.range) + ' متر' : 'قوة الضربة ' + G.num(W.dmg)) + (has ? ' — معاك' : '') + '</small></div>' +
         (has ? '<button class="alt" data-a="eq" data-i="' + k + '">امسكها</button>' : '<button data-a="buy" data-i="' + k + '"' + (G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
+      if (W.gun && has) h += '<div class="row"><div class="info">طلقات ' + E(W.name) + '<small>معاك ' + G.num((G.S.ammo || {})[k] || 0) + ' — العلبة فيها ' + G.num(W.ammo) + '</small></div><button data-a="ammo" data-i="' + k + '"' + (G.S.money < W.ammoPrice ? ' disabled' : '') + '>' + G.num(W.ammoPrice) + ' ج</button></div>';
     });
     U.modal(h + CLOSE, {
-      buy: function (k) { var W = G.WEAP[k]; if (G.S.money < W.price) return; G.S.money -= W.price; G.S.weapons.push(k); G.game.equip(k); G.audio.coin(); U.toast('خدت ' + W.name + ' وبقت في إيدك'); U.secret(title); },
+      buy: function (k) { var W = G.WEAP[k]; if (G.S.money < W.price) return; G.S.money -= W.price; G.S.weapons.push(k); if (W.gun) { G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; } G.game.equip(k); G.audio.coin(); U.toast('خدت ' + W.name + ' وبقت في إيدك'); U.secret(title); },
+      ammo: function (k) { var W = G.WEAP[k]; if (G.S.money < W.ammoPrice) return; G.S.money -= W.ammoPrice; G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; G.audio.coin(); U.secret(title); },
+      sell: function () { var v = (G.S.stolen || []).reduce(function (t, x) { return t + x.v; }, 0); G.S.money += v; G.S.stolen = []; G.S.soldLoot = (G.S.soldLoot || 0) + 1; G.audio.coin(); U.toast('بعت المسروقات بـ' + G.num(v) + ' ج'); G.save(true); U.secret(title); },
       eq: function (k) { G.game.equip(k); U.toast('مسكت ' + G.WEAP[k].name); U.secret(title); }
     });
   };
@@ -220,7 +231,7 @@
     var h = '<h2>الشنطة</h2><p>اختار العِدّة اللي في إيدك. السلاح الأقوى بينزّل صحة أكتر.</p><div>';
     G.S.weapons.forEach(function (k) {
       var W = G.WEAP[k];
-      h += '<button class="item' + (G.S.equipped === k ? ' on' : '') + ' alt" data-a="eq" data-i="' + k + '">' + E(W.name) + '<small>قوة ' + G.num(W.dmg) + '</small></button>';
+      h += '<button class="item' + (G.S.equipped === k ? ' on' : '') + ' alt" data-a="eq" data-i="' + k + '">' + E(W.name) + '<small>' + (W.gun ? 'طلقات ' + G.num((G.S.ammo || {})[k] || 0) : 'قوة ' + G.num(W.dmg)) + '</small></button>';
     });
     h += '</div><p>الصحة: ' + G.num(G.player.hp) + '٪ — الفلوس: ' + G.num(G.S.money) + ' ج</p>';
     U.modal(h + CLOSE, { eq: function (k) { G.game.equip(k); U.inventory(); } });

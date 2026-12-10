@@ -112,7 +112,7 @@
       var dd = Math.sqrt(cx * cx + cz * cz), R = c.r + r;
       if (dd < R && dd > 0.0001) { hit = true; x = c.x + cx / dd * R; z = c.z + cz / dd * R; }
     }
-    if (x < -LIM) { x = -LIM; hit = true; } if (x > LIM) { x = LIM; hit = true; } if (z < -LIM) { z = -LIM; hit = true; } if (z > LIM) { z = LIM; hit = true; }
+    if (Math.abs(x) < 260) { if (x < -LIM) { x = -LIM; hit = true; } if (x > LIM) { x = LIM; hit = true; } if (z < -LIM) { z = -LIM; hit = true; } if (z > LIM) { z = LIM; hit = true; } }
     return { x: x, z: z, hit: hit };
   };
   W.inside = function (x, z, pad) {
@@ -353,7 +353,7 @@
   }
   W.shop = shop;
 
-  W.places = {}; W.reserved = []; W.outSeats = [];
+  W.places = {}; W.reserved = []; W.outSeats = []; W.houses = [];
   function reserveF(f, lx0, lx1, lz0, lz1) { var p = f.P((lx0 + lx1) / 2, (lz0 + lz1) / 2); W.reserved.push({ x: p.x, z: p.z, hw: Math.abs(lx1 - lx0) / 2 + 0.5, hd: Math.abs(lz1 - lz0) / 2 + 0.5, c: Math.cos(f.yaw), s: Math.sin(f.yaw) }); }
   function inReserved(x, z) {
     for (var i = 0; i < W.reserved.length; i++) { var o = W.reserved[i], dx = x - o.x, dz = z - o.z, lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c; if (Math.abs(lx) < o.hw && Math.abs(lz) < o.hd) return true; }
@@ -669,8 +669,14 @@
             if ((!row || Math.random() < 0.75) && okSpot(cx, cz, ry, w + 0.4, d)) {
               var fl = alley ? 2 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 4);
               building(cx, cz, ry, w, d, fl, G.pick(WALLS));
+              // بيت ممكن يتسرق: باب أخضر
+              if (!row && W.houses.length < 30 && Math.random() < 0.14) {
+                var hf = new Frame({ x: cx - nx * (d / 2 + 0.02), z: cz - nz * (d / 2 + 0.02), ry: ry }), dx = G.rand(-w / 2 + 1.2, w / 2 - 1.2);
+                hf.add(BOX, '#2f6b3a', dx, 1.1, 0.03, 0, 1.1, 2.2, 0.08); hf.add(BOX, '#d9b77e', dx + 0.38, 1.1, 0.09, 0, 0.08, 0.08, 0.05); hf.add(BOX, '#e9e2d0', dx, 2.35, 0.05, 0, 1.4, 0.15, 0.1);
+                var hp = hf.P(dx, 1.3); W.houses.push({ id: W.houses.length, x: hp.x, z: hp.z, yaw: ry });
+              }
               // دكان صغير في الدور الأرضي أحيانًا
-              if (!row && !alley && Math.random() < 0.3) { var sh = new Frame({ x: cx - nx * (d / 2 + 0.01), z: cz - nz * (d / 2 + 0.01), ry: ry }); sh.add(BOX, '#555', 0, 1.3, 0.02, 0, Math.min(3, w - 1), 2.4, 0.05); sh.add(BOX, G.pick(['#c8442e', '#2f5fa7', '#2f8f5e', '#ffcc29']), 0, 2.85, 0.6, 0, Math.min(3.4, w - 0.6), 0.06, 1.2, 0.3); W.outSeats.push({ f: sh, w: w }); }
+              else if (!row && !alley && Math.random() < 0.3) { var sh = new Frame({ x: cx - nx * (d / 2 + 0.01), z: cz - nz * (d / 2 + 0.01), ry: ry }); sh.add(BOX, '#555', 0, 1.3, 0.02, 0, Math.min(3, w - 1), 2.4, 0.05); sh.add(BOX, G.pick(['#c8442e', '#2f5fa7', '#2f8f5e', '#ffcc29']), 0, 2.85, 0.6, 0, Math.min(3.4, w - 0.6), 0.06, 1.2, 0.3); W.outSeats.push({ f: sh, w: w }); }
             }
             s += w + G.rand(0.2, 1.6);
           }
@@ -741,17 +747,50 @@
     }
   }
 
+  // ================= جوه البيت (أوضة بعيدة عن المدينة) =================
+  W.IN = { x: 320, z: 0 };
+  function interior() {
+    var f = new Frame({ x: W.IN.x, z: W.IN.z, ry: 0 }), Wd = 12, D = 9;
+    f.add(BOX, '#8a6a4a', 0, 0.02, 0, 0, Wd, 0.04, D); f.add(BOX, '#a8322a', 0, 0.05, -0.5, 0, 4, 0.02, 3);
+    function wall(x0, x1, z0, z1) { f.add(BOX, '#d8c39d', (x0 + x1) / 2, 1.6, (z0 + z1) / 2, 0, Math.abs(x1 - x0), 3.2, Math.abs(z1 - z0)); f.box(x0, x1, z0, z1, 'w'); }
+    wall(-Wd / 2, Wd / 2, -D / 2 - 0.2, -D / 2); wall(-Wd / 2 - 0.2, -Wd / 2, -D / 2, D / 2); wall(Wd / 2, Wd / 2 + 0.2, -D / 2, D / 2);
+    wall(-Wd / 2, -0.8, D / 2, D / 2 + 0.2); wall(0.8, Wd / 2, D / 2, D / 2 + 0.2);
+    f.add(BOX, '#2f6b3a', 0, 1.1, D / 2 + 0.1, 0, 1.6, 2.2, 0.06);
+    // عفش: كنبة، تلفزيون، سرير، دولاب، ترابيزة، تلاجة
+    f.add(BOX, '#3b5b8a', -3, 0.4, -3.6, 0, 3, 0.5, 0.9); f.add(BOX, '#3b5b8a', -3, 0.8, -4.0, 0, 3, 0.6, 0.25); f.box(-4.5, -1.5, -4.1, -3.1, 'c');
+    f.add(BOX, '#6b4a2f', -3, 0.35, -0.2, 0, 2, 0.7, 0.6); f.box(-4, -2, -0.5, 0.1, 'c');
+    f.add(BOX, '#7f3d5c', 4, 0.4, -2.8, 0, 2.2, 0.5, 3); f.add(BOX, '#f2f0ea', 4, 0.7, -4.0, 0, 1.8, 0.2, 0.5); f.box(2.9, 5.1, -4.3, -1.3, 'c');
+    f.add(BOX, '#6b4a2f', 5.4, 1.1, 1.5, 0, 0.9, 2.2, 2); f.box(4.9, 5.9, 0.5, 2.5, 'c');
+    f.add(CYL, '#7b4b2a', 0.5, 0.38, 1.5, 0, 1.4, 0.08, 1.4); f.add(CYL6, '#7b4b2a', 0.5, 0.19, 1.5, 0, 0.12, 0.38, 0.12); f.circle(0.5, 1.5, 0.7);
+    f.add(BOX, '#f2f0ea', -5.4, 0.95, 2.6, 0, 0.9, 1.9, 0.8); f.box(-5.9, -4.9, 2.2, 3.0, 'c');
+    f.add(SPH, '#ffe8b0', 0, 2.9, 0, 0, 0.4, 0.3, 0.4);
+    W.inside_exit = f.P(0, D / 2 - 0.8); W.inside_entry = f.P(0, D / 2 - 3.2);
+    W.lootSpots = [
+      { n: 'تلفزيون', v: 350, p: f.P(-3, -0.2), y: 0.95, c: '#1b1b1b', s: [1.1, 0.65, 0.08] },
+      { n: 'علبة دهب', v: 600, p: f.P(5.0, 1.5), y: 1.0, c: '#d4af37', s: [0.3, 0.2, 0.25] },
+      { n: 'لابتوب', v: 300, p: f.P(0.5, 1.5), y: 0.45, c: '#444', s: [0.45, 0.04, 0.32] },
+      { n: 'فلوس في درج', v: 0, p: f.P(4, -1.2), y: 0.25, c: '#6dbb4f', s: [0.3, 0.12, 0.2] },
+      { n: 'موبايل', v: 200, p: f.P(-3, -3.4), y: 0.7, c: '#222', s: [0.08, 0.02, 0.16] },
+      { n: 'ساعة', v: 150, p: f.P(-5.4, 2.0), y: 1.95, c: '#c9c9c9', s: [0.12, 0.05, 0.12] }
+    ];
+  }
   // ================= البناء الكامل =================
   W.build = function (scene) {
+    // نفس شكل المدينة كل مرة (عشان الحفظ والأماكن تفضل ثابتة)
+    var seed = 20261210, rnd = Math.random;
+    Math.random = function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    try { buildAll(scene); } finally { Math.random = rnd; }
+  };
+  function buildAll(scene) {
     var wd = winTex(false), wl = winTex(true);
     W.bldMat = new THREE.MeshLambertMaterial({ map: wd, vertexColors: true, emissive: 0xffffff, emissiveMap: wl, emissiveIntensity: 0 });
     W.skyMat = new THREE.MeshLambertMaterial({ map: wd, vertexColors: true, emissive: 0xffffff, emissiveMap: wl, emissiveIntensity: 0 });
     W.flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     add(BOX, '#bba57f', 0, -0.06, 0, 0, 560, 0.1, 560);
-    buildRoads(); drawRoads(); landmarks(); fillRoads(); outdoorSeats(); streetLife(); skyline();
+    buildRoads(); drawRoads(); landmarks(); fillRoads(); outdoorSeats(); streetLife(); skyline(); interior();
     flush(scene);
     W.buildMini();
-  };
+  }
 
   // ================= الليل والنهار =================
   W.setupLights = function (scene) {
