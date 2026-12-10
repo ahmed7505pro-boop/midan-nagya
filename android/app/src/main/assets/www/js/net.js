@@ -89,11 +89,13 @@
     if (!keep) pub = 0;
   };
 
+  function sendTo(id, m) { if (isHost) { if (conns[id]) conns[id].send(m); } else if (hostConn) hostConn.send(m); }
+  function gotLoot(m) { var a = G.clamp(+m.amt || 0, 0, 100000); if (a > 0) { G.S.money += a; G.audio.coin(); G.ui.toast('خدت ' + G.num(a) + ' ج من ' + String(m.n || 'لاعب').slice(0, 14)); } }
   function onHostData(c, m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 's' && m.s) states[c.peer] = clean(m.s);
-    else if (m.t === 'hit') {
-      if (m.to === myId) receiveHit(m);
+    else if (m.t === 'hit' || m.t === 'loot') {
+      if (m.to === myId) { if (m.t === 'hit') receiveHit(m); else gotLoot(m); }
       else if (conns[m.to]) conns[m.to].send(m);
     }
   }
@@ -106,6 +108,7 @@
       Object.keys(N.remotes).forEach(function (id) { if (!seen[id]) dropRemote(id); });
     }
     if (m.t === 'hit' && m.to === myId) receiveHit(m);
+    if (m.t === 'loot' && m.to === myId) gotLoot(m);
   }
   // البيانات الجاية من الناس تانيين: نقبل أرقام ونصوص قصيرة بس
   function num(v, d) { v = +v; return isFinite(v) ? v : d; }
@@ -115,20 +118,20 @@
     return {
       n: str(s.n, 14), x: G.clamp(num(s.x, 0), -120, 120), z: G.clamp(num(s.z, 0), -120, 120), r: num(s.r, 0), v: G.VTYPES[s.v] ? s.v : '', vr: num(s.vr, 0),
       sp: G.clamp(num(s.sp, 0), 0, 40), a: num(s.a, 0), k: !!s.k, sh: col(s.sh) || '#3d6fb6', pa: col(s.pa) || '#2b2b33', cp: col(s.cp), w: G.WEAP[s.w] ? s.w : 'fist',
-      sk: col(s.sk) || '#b07a50', hc: col(s.hc) || '#1b1410', hs: ['short', 'side', 'buzz', 'curly', 'long', 'bald'].indexOf(s.hs) >= 0 ? s.hs : 'short', br: ['thick', 'thin', 'none'].indexOf(s.br) >= 0 ? s.br : 'thick', bd: ['', 'mus', 'beard', 'full'].indexOf(s.bd) >= 0 ? s.bd : '', am: !!s.am
+      sk: col(s.sk) || '#b07a50', hc: col(s.hc) || '#1b1410', hs: ['short', 'side', 'buzz', 'curly', 'long', 'bald'].indexOf(s.hs) >= 0 ? s.hs : 'short', br: ['thick', 'thin', 'none'].indexOf(s.br) >= 0 ? s.br : 'thick', bd: ['', 'light', 'full'].indexOf(s.bd) >= 0 ? s.bd : '', mu: s.mu ? 'yes' : '', bt: ['normal', 'thin', 'fat', 'muscle'].indexOf(s.bt) >= 0 ? s.bt : 'normal', am: !!s.am
     };
   }
   function myState() {
     var P = G.player, p = P.root.position, v = G.veh.cur, c = G.S.clothes;
-    return { n: G.settings.name || 'ابن المنطقة', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), v: v ? v.type : '', vr: v ? +v.yaw.toFixed(2) : 0, sp: +(v ? Math.abs(v.speed) : P.speed).toFixed(1), a: P.atkCount || 0, k: P.ko(), sh: c.shirt, pa: c.pants, cp: c.cap, w: G.S.equipped, sk: G.S.look.skin, hc: G.S.look.hair, hs: G.S.look.hairStyle, br: G.S.look.brows, bd: G.S.look.beard, am: !!P.aiming };
+    return { n: G.settings.name || 'ابن المنطقة', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), v: v ? v.type : '', vr: v ? +v.yaw.toFixed(2) : 0, sp: +(v ? Math.abs(v.speed) : P.speed).toFixed(1), a: P.atkCount || 0, k: P.ko(), sh: c.shirt, pa: c.pants, cp: c.cap, w: G.S.equipped, sk: G.S.look.skin, hc: G.S.look.hair, hs: G.S.look.hairStyle, br: G.S.look.brows, bd: G.S.look.beard, mu: G.S.look.mus, bt: G.S.look.body, am: !!P.aiming };
   }
 
   function applyState(id, s) {
     var r = N.remotes[id];
-    var look = [s.sh, s.pa, s.cp, s.sk, s.hc, s.hs, s.br, s.bd].join();
+    var look = [s.sh, s.pa, s.cp, s.sk, s.hc, s.hs, s.br, s.bd, s.mu, s.bt].join();
     if (r && r.look !== look) { G.scene.remove(r.root); r = null; delete N.remotes[id]; }
     if (!r) {
-      var saved = G.S.look, saveC = G.S.clothes; G.S.clothes = { shirt: s.sh, pants: s.pa, cap: s.cp }; var lk = G.game.playerLook({ skin: s.sk, hair: s.hc, hairStyle: s.hs, brows: s.br, beard: s.bd }); G.S.clothes = saveC; G.S.look = saved;
+      var saved = G.S.look, saveC = G.S.clothes; G.S.clothes = { shirt: s.sh, pants: s.pa, cap: s.cp }; var lk = G.game.playerLook({ skin: s.sk, hair: s.hc, hairStyle: s.hs, brows: s.br, beard: s.bd, mus: s.mu, body: s.bt }); G.S.clothes = saveC; G.S.look = saved;
       var root = new THREE.Group(), m = G.actors.makeModel(lk);
       root.add(m); var lbl = G.actors.label(s.n || 'لاعب', '#ff9de2'); m.add(lbl);
       G.scene.add(root);
@@ -152,7 +155,7 @@
     Object.keys(N.remotes).forEach(function (id) {
       var r = N.remotes[id], dx = r.cur.x - p.x, dz = r.cur.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (!r.tgt || r.tgt.v || r.tgt.k || d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
-      var m = { t: 'hit', to: id, from: myId, d: Math.min(W.dmg * 0.7, 30), nx: dx / d, nz: dz / d };
+      var m = { t: 'hit', to: id, from: myId, d: Math.min(W.dmg * 0.7, 30), nx: dx / d, nz: dz / d, c: G.S.career === 'sarsagy' ? 1 : 0 };
       if (isHost) { if (conns[id]) conns[id].send(m); } else if (hostConn) hostConn.send(m);
       G.actors.spark(r.cur.x, 1.35, r.cur.z); G.audio.hit();
     });
@@ -161,6 +164,11 @@
     var d = G.clamp(num(m.d, 0), 0, 30), nx = G.clamp(num(m.nx, 0), -1, 1), nz = G.clamp(num(m.nz, 0), -1, 1);
     if (G.veh.cur || G.player.ko()) return;
     G.player.lastHitPvp = true; G.player.takeHit(d, nx, nz, null);
+    // السرسجي اللي قتلك بياخد ٤٫٥٪ من فلوسك
+    if (G.player.dead() && m.c === 1 && typeof m.from === 'string') {
+      var amt = Math.min(100000, Math.floor(G.S.money * 0.045));
+      if (amt > 0) { G.S.money -= amt; G.ui.toast('السرسجي خد منك ' + G.num(amt) + ' ج'); sendTo(m.from, { t: 'loot', to: m.from, amt: amt, n: G.settings.name || 'لاعب' }); }
+    }
   }
 
   N.update = function (dt) {

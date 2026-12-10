@@ -1,0 +1,184 @@
+// phone.js — الموبايل: رسايل، أوبر، الحساب، وتطبيقات حسب المهنة (شغلانات، البضاعة، الحراسة، بيوت فاضية)
+'use strict';
+(function () {
+  var Ph = G.phone = {}, E = G.esc, $ = G.$;
+
+  // ---------- الرسايل ----------
+  Ph.msg = function (from, text, quiet) {
+    var m = G.S.msgs || (G.S.msgs = []);
+    m.unshift({ f: from, t: text, h: G.S.time, r: false }); if (m.length > 40) m.pop();
+    if (!quiet) { G.ui.toast('رسالة جديدة من ' + from); G.audio.click(); }
+    Ph.badge();
+  };
+  Ph.badge = function () {
+    var n = (G.S.msgs || []).filter(function (x) { return !x.r; }).length, b = $('bPhone');
+    if (b) b.textContent = n ? 'الموبايل (' + G.num(n) + ')' : 'الموبايل';
+  };
+  Ph.welcome = function () {
+    G.S.msgs = [];
+    Ph.msg('حمو', 'حمدالله على السلامة يا كبير! أنا مستنيك على الناصية.', true);
+    var c = G.S.career;
+    if (c === 'groom') Ph.msg('رضا', 'لو عايز تشتغل: توكتوك عندي، وعم سيد محتاج حد في القهوة، وحمو بيعمل لفّات بالموتوسيكلات. افتح تطبيق «شغلانات».', true);
+    if (c === 'dealer') Ph.msg('المورّد', 'نزّلتلك تطبيق «البضاعة». اشتري بضاعة منه، والطلبات هتجيلك على نفس التطبيق. ولو خايف على نفسك، تطبيق «الحراسة» فيه رجالة يمشوا وراك.', true);
+    if (c === 'sarsagy') Ph.msg('سونة', 'البيوت اللي بابها أخضر أصحابها مسافرين.. وتطبيق «بيوت فاضية» هيدلك عليها. وأي حد ماشي لوحده في الشارع ممكن تثبّته.', true);
+    Ph.badge();
+  };
+
+  // ---------- واجهة الموبايل ----------
+  function screen(title, body, back) {
+    G.ui.modal('<div class="ph-top"><button class="alt" data-a="' + (back ? 'home' : 'close') + '">' + (back ? 'رجوع' : 'اقفل') + '</button><b>' + E(title) + '</b><span>' + clock() + '</span></div><div class="ph-body">' + body + '</div>', Ph.acts);
+    $('modalP').classList.add('phone');
+    G.ui.onClose = function () { $('modalP').classList.remove('phone'); };
+  }
+  function clock() { var h = Math.floor(G.S.time), m = Math.floor((G.S.time - h) * 60); return G.num(h) + ':' + (m < 10 ? '٠' : '') + G.num(m); }
+  function apps() {
+    var c = G.S.career, a = [['msgs', 'رسايل', '#2f8f5e', 'رسايل'], ['uber', 'أوبر', '#111', 'أوبر'], ['me', 'حسابي', '#3d6fb6', 'أنا']];
+    if (c === 'groom') a.push(['jobs', 'شغلانات', '#e9b20e', 'شغل']);
+    if (c === 'dealer') { a.push(['drug', 'البضاعة', '#7a2d5a', 'بضاعة']); a.push(['guard', 'الحراسة', '#444', 'حماية']); }
+    if (c === 'groom' || c === 'sarsagy') a.push(['houses', 'بيوت فاضية', '#c8442e', 'بيوت']);
+    return a;
+  }
+  Ph.open = function () {
+    var n = (G.S.msgs || []).filter(function (x) { return !x.r; }).length;
+    var h = '<div class="ph-apps">' + apps().map(function (a) {
+      return '<button class="ph-app" data-a="' + a[0] + '"><i style="background:' + a[2] + '">' + E(a[3]) + '</i>' + E(a[1]) + (a[0] === 'msgs' && n ? ' (' + G.num(n) + ')' : '') + '</button>';
+    }).join('') + '</div>';
+    screen('موبايلك', h);
+  };
+  Ph.acts = {
+    home: function () { Ph.open(); },
+    msgs: function () {
+      var m = G.S.msgs || [], h = m.length ? m.map(function (x) { return '<div class="row"><div class="info"><b>' + E(x.f) + '</b><small>' + E(x.t) + '</small></div></div>'; }).join('') : '<p>مفيش رسايل.</p>';
+      m.forEach(function (x) { x.r = true; }); Ph.badge(); screen('الرسايل', h, true);
+    },
+    me: function () {
+      var C = G.ui.CAREERS[G.S.career] || {};
+      screen('حسابي', '<div class="row"><div class="info">المهنة<small>' + E(C.n || '') + '</small></div></div><div class="row"><div class="info">الفلوس<small>' + G.num(G.S.money) + ' ج</small></div></div><div class="row"><div class="info">السمعة<small>' + G.num(G.S.rep) + '</small></div></div><div class="row"><div class="info">المهام اللي خلصت<small>' + G.num(Object.keys(G.S.done).length) + '</small></div></div>' + (G.S.career === 'dealer' ? '<div class="row"><div class="info">البضاعة اللي معاك<small>' + G.num(G.S.stock || 0) + ' وحدة</small></div></div>' : ''), true);
+    },
+    uber: function () { uberScreen(); },
+    ride: function (i) { requestRide(+i); },
+    cancelRide: function () { cancelRide(); Ph.acts.uber(); },
+    jobs: function () {
+      var J = [['job', 'سواق توكتوك', 'خد أي توكتوك ووصّل زباين'], ['cafejob', 'شغل في القهوة', 'وزّع طلبات عم سيد على الزباين'], ['bikejob', 'لفّة موتوسيكلات', 'عدّي على العلامات بسرعة قبل الوقت ما يخلص']];
+      screen('شغلانات', J.map(function (j) { return '<div class="row"><div class="info">' + E(j[1]) + '<small>' + E(j[2]) + '</small></div><button data-a="startJob" data-i="' + j[0] + '">ابدأ</button></div>'; }).join(''), true);
+    },
+    startJob: function (id) {
+      var m = G.story.byId(id); if (!m) return;
+      if (G.story.active) { G.ui.toast('خلّص اللي في إيدك الأول'); return; }
+      G.ui.close(); G.story.start(m);
+    },
+    houses: function () {
+      var pp = G.player.root.position, list = G.world.houses.filter(function (h) { return G.S.robbed[h.id] !== G.S.days; }).map(function (h) { return { h: h, d: G.dist2(h.x, h.z, pp.x, pp.z) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 4);
+      screen('بيوت فاضية', '<p>البيوت دي بابها أخضر وأصحابها مسافرين. بالليل أأمن.</p>' + list.map(function (x) { return '<div class="row"><div class="info">بيت على بعد ' + G.num(x.d) + ' متر</div><button data-a="markHouse" data-i="' + x.h.id + '">حدد على الخريطة</button></div>'; }).join(''), true);
+    },
+    markHouse: function (id) {
+      var h = G.world.houses[+id]; if (G.story.active) { Ph.pin = { x: h.x, z: h.z }; G.ui.close(); G.ui.toast('البيت متعلّم بمربع أخضر كبير على الخريطة'); return; } G.story.setMarker(h.x, h.z, 0x3fae2a); G.ui.close(); G.ui.toast('الخط الأصفر على الخريطة بيوديك للبيت');
+    },
+    drug: function () { drugScreen(); },
+    buyStock: function (n) {
+      n = +n; var price = n >= 50 ? 2300 : 500;
+      if (G.S.money < price) { G.ui.toast('معاكش فلوس كفاية'); return; }
+      G.S.money -= price; G.S.stock = (G.S.stock || 0) + n; G.audio.coin(); drugScreen();
+    },
+    takeOrder: function (i) { takeOrder(+i); },
+    dropOrder: function () { dropOrder(); drugScreen(); },
+    guard: function () { guardScreen(); },
+    hire: function () {
+      if ((G.S.guards || 0) >= 3) return; if (G.S.money < 1500) { G.ui.toast('الحارس بـ١٥٠٠ ج'); return; }
+      G.S.money -= 1500; G.S.guards = (G.S.guards || 0) + 1; G.actors.spawnGuard(G.S.guards - 1); G.audio.ok(); guardScreen();
+    },
+    fire: function () { G.actors.clearKind('guard'); G.S.guards = 0; guardScreen(); }
+  };
+
+  // ---------- أوبر ----------
+  var ride = null;
+  function dests() {
+    var P = G.world.places, out = [];
+    ['home', 'naseya', 'cafe', 'market', 'garage', 'hospital', 'police', 'tuktuk', 'saqr', 'asafra', 'souq', 'hideout'].forEach(function (k) { var p = P[k]; if (p) out.push({ n: p.name, x: (p.front || p).x, z: (p.front || p).z }); });
+    return out;
+  }
+  function fare(d) { var pp = G.player.root.position; return Math.round(10 + G.dist2(pp.x, pp.z, d.x, d.z) * 0.35); }
+  function uberScreen() {
+    if (ride) { screen('أوبر', '<p>' + (ride.arrived ? 'الكابتن وصل! اركب العربية اللي جنبك.' : 'الكابتن جاي في الطريق...') + '</p><p>رايح: ' + E(ride.d.n) + ' — ' + G.num(ride.fare) + ' ج</p><button class="red close" data-a="cancelRide">الغي الرحلة</button>', true); return; }
+    var h = '<p>اختار رايح فين، والعربية هتيجي لحد عندك.</p>' + dests().map(function (d, i) { var f = fare(d); return '<div class="row"><div class="info">' + E(d.n) + '<small>' + G.num(f) + ' ج</small></div><button data-a="ride" data-i="' + i + '"' + (G.S.money < f ? ' disabled' : '') + '>اطلب</button></div>'; }).join('');
+    screen('أوبر', h, true);
+  }
+  function requestRide(i) {
+    if (G.veh.cur) { G.ui.toast('انزل من المركبة الأول'); return; }
+    var d = dests()[i], f = fare(d); if (G.S.money < f) return;
+    var pp = G.player.root.position, best = null;
+    for (var n = 0; n < 40; n++) { var a = Math.random() * 6.28, r = 25 + Math.random() * 15, x = pp.x + Math.cos(a) * r, z = pp.z + Math.sin(a) * r; if (G.world.isRoad(x, z) && !G.world.inside(x, z, 1) && Math.abs(x) < 190 && Math.abs(z) < 190) { best = { x: x, z: z }; break; } }
+    if (!best) best = { x: pp.x + 4, z: pp.z };
+    var car = G.veh.spawn({ type: 'hatch', x: best.x, z: best.z, ai: 'uber', color: '#111111' });
+    ride = { d: d, fare: f, car: car, t: 0, arrived: false };
+    G.ui.close(); Ph.msg('أوبر', 'الكابتن محمود جاي في عربية جولف سودا.. استناه.');
+  }
+  function cancelRide() { if (ride) { ride.car.remove(); ride = null; } }
+  Ph.rideCar = function () { return ride && ride.arrived ? ride.car : null; };
+  Ph.update = function (dt) {
+    if (ride) {
+      ride.t += dt;
+      var pp = G.player.root.position, cp = ride.car.root.position, d = G.dist2(pp.x, pp.z, cp.x, cp.z);
+      if (!ride.arrived && (d < 7 || ride.t > 25)) {
+        if (d >= 7) { var r2 = G.world.collide(pp.x + 3, pp.z, 1.2); cp.set(r2.x, 0, r2.z); }
+        ride.arrived = true; ride.car.speed = 0; ride.car.ai = 'parked'; G.audio.horn('car'); G.ui.toast('الكابتن وصل.. اركب');
+      }
+      if (ride.arrived) G.story.setMarker(cp.x, cp.z, 0x7ac8ff);
+    }
+    updateOrders(dt);
+  };
+  Ph.takeRide = function () {
+    var r = ride; if (!r) return; ride = null;
+    G.S.money -= r.fare; G.game.fadeTo(r.d.x, r.d.z, 'وصلت ' + r.d.n, function () { r.car.remove(); });
+    G.story.hideMarker();
+  };
+
+  // ---------- البضاعة (للديلر) ----------
+  var NAMES = ['أبو كريم', 'شادي', 'تيتو', 'الواد بيبو', 'كوكو', 'عصام', 'حودة', 'سيكا', 'ميشو', 'زيكا'];
+  Ph.orders = []; var orderT = 5, active = null;
+  function newOrder() {
+    var sp = G.pick(G.world.alleySpots.concat([G.actors.sidewalkPoint(), G.actors.sidewalkPoint()])), q = 5 + Math.floor(Math.random() * 12) * 5;
+    return { n: G.pick(NAMES), x: sp.x, z: sp.z, q: q, p: 110 + Math.floor(Math.random() * 8) * 10 };
+  }
+  function updateOrders(dt) {
+    if (G.S.career !== 'dealer' || G.game.mode !== 'play') return;
+    orderT -= dt;
+    if (orderT <= 0) { orderT = 80; if (Ph.orders.length < 3) { var o = newOrder(); Ph.orders.push(o); Ph.msg('البضاعة', o.n + ' عايز ' + o.q + ' وحدة بـ' + o.p + ' ج للوحدة.'); } }
+    if (active) {
+      var pp = G.player.root.position, b = active.buyer.root.position;
+      if (!G.story.active) G.story.setMarker(b.x, b.z, 0xb05cff);
+      if (!G.veh.cur && G.dist2(pp.x, pp.z, b.x, b.z) < 2.6) {
+        var money = active.q * active.p; G.S.money += money; G.S.stock -= active.q; G.audio.coin();
+        G.ui.big('+' + G.num(money) + ' ج', 1800); G.S.rep = Math.min(100, G.S.rep + 1);
+        if (G.game.witnessed(30)) G.game.crime(2, 'عسكري شافك وإنت بتسلّم البضاعة');
+        active.buyer.remove(); active = null; G.story.hideMarker(); G.save(true);
+      }
+    }
+  }
+  function drugScreen() {
+    var h = '<div class="row"><div class="info">البضاعة اللي معاك<small>' + G.num(G.S.stock || 0) + ' وحدة</small></div></div>' +
+      '<div class="row"><div class="info">اشتري ١٠ وحدات<small>٥٠ ج للوحدة</small></div><button data-a="buyStock" data-i="10">٥٠٠ ج</button></div>' +
+      '<div class="row"><div class="info">اشتري ٥٠ وحدة<small>٤٦ ج للوحدة</small></div><button data-a="buyStock" data-i="50">٢٬٣٠٠ ج</button></div><h3>الطلبات</h3>';
+    if (active) h += '<div class="row"><div class="info">شغال على طلب ' + E(active.n) + '<small>' + G.num(active.q) + ' وحدة — العلامة البنفسجي على الخريطة</small></div><button class="red" data-a="dropOrder">الغي</button></div>';
+    else if (!Ph.orders.length) h += '<p>مفيش طلبات دلوقتي.. استنى شوية.</p>';
+    else Ph.orders.forEach(function (o, i) { var ok = (G.S.stock || 0) >= o.q; h += '<div class="row"><div class="info">' + E(o.n) + '<small>' + G.num(o.q) + ' وحدة × ' + G.num(o.p) + ' = ' + G.num(o.q * o.p) + ' ج' + (ok ? '' : ' — معاكش كفاية') + '</small></div><button data-a="takeOrder" data-i="' + i + '"' + (ok ? '' : ' disabled') + '>وصّلها</button></div>'; });
+    screen('البضاعة', h, true);
+  }
+  function takeOrder(i) {
+    if (active) dropOrder();
+    var o = Ph.orders.splice(i, 1)[0]; if (!o) return;
+    o.buyer = new G.actors.Actor({ kind: 'friend', x: o.x, z: o.z, look: { shirt: G.pick(['#555', '#7a5a3a', '#2d4a7a']), cap: '#111' }, label: o.n, hp: 9999 });
+    o.buyer.id = 'buyer'; active = o; G.ui.close(); G.ui.toast('روح لـ' + o.n + ' على العلامة البنفسجي');
+  }
+  function dropOrder() { if (active) { active.buyer.remove(); active = null; G.story.hideMarker(); } }
+  Ph.target = function () { return active ? active.buyer.root.position : Ph.pin || null; };
+  Ph.reset = function () { dropOrder(); cancelRide(); Ph.orders = []; orderT = 5; };
+
+  // ---------- الحراسة ----------
+  function guardScreen() {
+    var n = G.S.guards || 0;
+    screen('الحراسة', '<p>بودي جارد بيمشي وراك ويضرب أي حد يقرّب منك. الحد ٣.</p><div class="row"><div class="info">معاك<small>' + G.num(n) + ' من ٣</small></div></div>' +
+      '<div class="row"><div class="info">أجّر حارس<small>١٬٥٠٠ ج</small></div><button data-a="hire"' + (n >= 3 || G.S.money < 1500 ? ' disabled' : '') + '>أجّر</button></div>' +
+      (n ? '<div class="row"><div class="info">اصرف الحراسة</div><button class="red" data-a="fire">اصرفهم</button></div>' : ''), true);
+  }
+})();

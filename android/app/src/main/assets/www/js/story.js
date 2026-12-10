@@ -133,6 +133,12 @@
       steps: [{ t: 'deliver', n: 3, time: 200, text: 'سلّم البضاعة للزبون' }] },
     { id: 'jawla', title: 'جولة', giver: 'saqr', req: ['m7'], repeat: true, desc: 'المعلم صقر عنده ناس محتاجة تتربى. انزل الجولة وخلّص على الهدف.', reward: { money: 0, rep: 6 },
       offer: null, steps: [{ t: 'goto', target: true, r: 25, text: '' }, { t: 'kill', text: '' }, { t: 'escape', text: 'اهرب من الحكومة' }] },
+    { id: 'cafejob', title: 'شغل في القهوة', giver: 'sayed', repeat: true, desc: 'وزّع طلبات قهوة عم سيد على الزباين.', reward: { money: 150, rep: 1 },
+      offer: [d('عم سيد', 'الطلبات كتير النهارده.. وصّل الكوبايات دي للزباين قبل ما تبرد.')],
+      steps: [{ t: 'goto', rnd: 'cafe', r: 2.8, time: 45, text: 'وصّل الطلب الأول', deliver: true }, { t: 'goto', rnd: 'cafe', r: 2.8, time: 45, text: 'وصّل الطلب التاني', deliver: true }, { t: 'goto', rnd: 'cafe', r: 2.8, time: 45, text: 'وصّل الطلب التالت', deliver: true }] },
+    { id: 'bikejob', title: 'لفّة موتوسيكلات', giver: 'hamo', req: ['m1'], repeat: true, desc: 'لفّة سريعة بالموتوسيكل على العلامات قبل الوقت ما يخلص.', reward: { money: 250, rep: 2 },
+      offer: [d('حمو', 'الشباب عاملين رهان: اللي يلف اللفة دي في أقل من دقيقة ونص ياخد ٢٥٠ ج.')],
+      steps: [{ t: 'enter', tag: 'raceBike', spawn: 'race', text: 'اركب الموتوسيكل' }, { t: 'checkpoints', time: 90, text: 'عدّي على العلامات' }] },
     { id: 'job', title: 'توصيلة توكتوك', giver: 'reda', req: ['m3'], repeat: true, desc: 'وصّل زبون بتوكتوك لأي مكان في المنطقة.', reward: { money: 0, rep: 1 },
       offer: [d('رضا', 'فيه زبون عايز يروح مشوار، خد أي توكتوك ووصّله.')],
       steps: [{ t: 'enterType', vtype: 'tuktuk', text: 'اركب أي توكتوك' }, { t: 'drive', rnd: 'any', r: 6, time: 120, text: 'وصّل الزبون', pay: true }] }
@@ -158,6 +164,7 @@
     marker.visible = true; marker.position.set(x, 15, z); marker.material.color.set(color || 0xffcc29); S.markerPos = { x: x, z: z }; S.routeT = 0;
   }
   function hideMarker() { if (marker) marker.visible = false; S.markerPos = null; S.route = null; }
+  S.setMarker = setMarker;
   S.hideMarker = hideMarker;
 
   // ---------- تشغيل المهام ----------
@@ -196,6 +203,7 @@
       else G.veh.list.forEach(function (q) { if (q.tag === st.tag) v = q; });
       if (v) setMarker(v.root.position.x, v.root.position.z, 0x7ac8ff); st._v = v;
     } else if (st.t === 'enterType') hideMarker();
+    else if (st.t === 'checkpoints') { st.pts = raceRoute(); st._i = 0; setMarker(st.pts[0][0], st.pts[0][1], 0xff7a5c); }
     else if (st.t === 'race') {
       st.pts = raceRoute(); st._i = 0; setMarker(st.pts[0][0], st.pts[0][1], 0xff7a5c);
       S.npcs.hamo.root.visible = false;
@@ -296,6 +304,11 @@
       if (G.veh.cur && G.veh.cur.tag === st.tag) S.next();
       else if (st._v && G.veh.list.indexOf(st._v) < 0) S.fail('المركبة راحت');
     } else if (st.t === 'enterType') { if (G.veh.cur && G.veh.cur.type === st.vtype) S.next(); }
+    else if (st.t === 'checkpoints') {
+      var c2 = st.pts[st._i];
+      if (G.dist2(pp.x, pp.z, c2[0], c2[1]) < 8) { st._i++; G.audio.click(); if (st._i >= st.pts.length) return S.next(); setMarker(st.pts[st._i][0], st.pts[st._i][1], 0xff7a5c); }
+      G.ui.objective(st._text + ' (' + G.num(st._i) + '/' + G.num(st.pts.length) + ')');
+    }
     else if (st.t === 'race') {
       var cp = st.pts[st._i];
       if (G.dist2(pp.x, pp.z, cp[0], cp[1]) < 8) {

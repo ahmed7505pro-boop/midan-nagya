@@ -97,6 +97,12 @@ input[type=range]{width:160px}
 .sws button.on{background:#ffcc29;color:#1b1714}
 .sws button.c{width:40px;height:40px;padding:0;border:3px solid transparent}
 .sws button.c.on{border-color:#ffcc29}
+#modalP.phone{width:min(380px,92vw);background:#121417;border:6px solid #3a3a3a;border-radius:30px;padding:10px 14px}
+.ph-top{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #ffffff22;padding-bottom:6px;margin-bottom:6px}
+.ph-top button{min-height:34px;padding:2px 10px;font-size:13px}
+.ph-apps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:8px 0}
+.ph-app{background:none!important;box-shadow:none!important;color:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;padding:4px}
+.ph-app i{display:flex;width:54px;height:54px;border-radius:14px;align-items:center;justify-content:center;font-style:normal;font-size:15px;color:#fff;font-family:Lalezar,Cairo;border:2px solid #ffffff33}
 #msgNet{margin-top:8px;color:var(--y);min-height:24px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -112,6 +118,7 @@ input[type=range]{width:160px}
     <button id="bMis">المهام</button>
     <button id="bInv">الشنطة</button>
     <button id="bVeh">المركبات</button>
+    <button id="bPhone">الموبايل</button>
   </div>
   <div id="stats">
     <div class="chip" id="money">٠ ج</div>
@@ -165,6 +172,7 @@ input[type=range]{width:160px}
 <script src="js/vehicles.js"></script>
 <script src="js/story.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/phone.js"></script>
 <script src="js/net.js"></script>
 <script src="js/main.js"></script>
 </body>

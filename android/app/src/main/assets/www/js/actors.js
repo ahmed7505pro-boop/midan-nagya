@@ -113,11 +113,33 @@
     return g;
   }
   A.loft = loft;
-  function L(p, c, bone, rings, x, sides, j) { var g = loft(rings, sides); if (x) g.translate(x, 0, 0); p.push({ g: g, c: c, b: bone, j: j }); }
+  // أنواع الجسم: عادي، تخين، رفيع، معضّل (بتكبر وتصغر الحلقات حسب الجزء)
+  var BODY = {
+    normal: { hip: [1, 1], waist: [1, 1], chest: [1, 1], up: 1, fore: 1, thigh: 1, shin: 1, ax: 1, belly: 0 },
+    fat: { hip: [1.38, 1.42], waist: [1.62, 1.95], chest: [1.35, 1.55], up: 1.45, fore: 1.3, thigh: 1.45, shin: 1.25, ax: 1.22, belly: 0.1 },
+    thin: { hip: [0.82, 0.82], waist: [0.76, 0.78], chest: [0.8, 0.78], up: 0.7, fore: 0.74, thigh: 0.72, shin: 0.8, ax: 0.9, belly: 0 },
+    muscle: { hip: [1.04, 1.04], waist: [1.0, 1.04], chest: [1.38, 1.34], up: 1.8, fore: 1.5, thigh: 1.38, shin: 1.2, ax: 1.22, belly: 0 }
+  };
+  var CB = BODY.normal;
+  A.armX = function (body) { return 0.255 * (BODY[body] || BODY.normal).ax; };
+  function bodyRings(rings, bone) {
+    return rings.map(function (r) {
+      var sx = 1, sz = 1, fz = r[3] || 0;
+      if (bone === 0) { sx = CB.hip[0]; sz = CB.hip[1]; }
+      else if (bone === 1) { var w = G.clamp((r[0] - 1.18) / 0.15, 0, 1); sx = G.lerp(CB.waist[0], CB.chest[0], w); sz = G.lerp(CB.waist[1], CB.chest[1], w); if (r[0] > 1.02 && r[0] < 1.3) fz += CB.belly * Math.sin((r[0] - 1.02) / 0.28 * Math.PI); if (r[0] > 1.53) { sx = Math.min(sx, 1.15); sz = Math.min(sz, 1.15); } }
+      else if (bone === 3 || bone === 5) sx = sz = CB.up;
+      else if (bone === 4 || bone === 6) sx = sz = CB.fore;
+      else if (bone === 8 || bone === 10) sx = sz = CB.thigh;
+      else if (bone === 9 || bone === 11) sx = sz = CB.shin;
+      return [r[0], r[1] * sx, r[2] * sz, fz];
+    });
+  }
+  function L(p, c, bone, rings, x, sides, j) { var g = loft(bone === 2 || bone === 7 ? rings : bodyRings(rings, bone), sides); if (x) g.translate(x, 0, 0); p.push({ g: g, c: c, b: bone, j: j }); }
   function geoFor(o) {
     var key = JSON.stringify(o);
     if (gCache[key]) return gCache[key];
     var sk = o.skin, sh = o.shirt, pa = o.pants, hr = o.hair, sho = o.shoes || '#1a1a1a', p = [];
+    CB = BODY[o.body] || BODY.normal;
     // مفاصل: [ارتفاع المفصل، العضمة التانية، مدى المزج]
     var WAIST = [1.04, 1, 0.07], NECK = [1.555, 1, 0.05];
     // الحوض (لابس زي الشورت في الصورة) — متصل بالصدر وبالفخاد
@@ -149,11 +171,12 @@
     p.push(P(new THREE.BoxGeometry(1, 1, 1), '#1a1410', 0.04, 1.772, 0.108, 0.026, 0.014, 0.01, 0, 0, 0, 2));
     p.push(P(new THREE.BoxGeometry(1, 1, 1), '#1a1410', -0.04, 1.772, 0.108, 0.026, 0.014, 0.01, 0, 0, 0, 2));
     if (o.mustache) p.push(P(new THREE.BoxGeometry(1, 1, 1), hr, 0, 1.708, 0.112, 0.078, 0.017, 0.02, 0, 0, 0, 2));
-    if (o.beard) L(p, o.beardC || '#3a3a3a', 2, [[1.6, 0.047, 0.051, 0.042], [1.645, 0.074, 0.084, 0.028], [1.72, 0.09, 0.1, 0.012]]);
+    if (o.beard === 'light') L(p, o.beardC || '#3a3a3a', 2, [[1.61, 0.04, 0.045, 0.045], [1.645, 0.07, 0.08, 0.03], [1.69, 0.088, 0.1, 0.016]]);
+    else if (o.beard) L(p, o.beardC || '#3a3a3a', 2, [[1.6, 0.047, 0.051, 0.042], [1.645, 0.074, 0.084, 0.028], [1.72, 0.09, 0.1, 0.012]]);
     if (o.cap) { L(p, o.cap, 2, [[1.83, 0.096, 0.108, -0.006], [1.89, 0.088, 0.1, -0.008], [1.94, 0.05, 0.06, -0.01]]); p.push(P(new THREE.BoxGeometry(1, 1, 1), o.cap, 0, 1.845, 0.15, 0.16, 0.018, 0.12, 0.1, 0, 0, 2)); }
     if (o.hat) L(p, o.hat, 2, [[1.82, 0.098, 0.108], [1.95, 0.094, 0.102]], 0, 8);
     [1, -1].forEach(function (s, i) {
-      var sb = i ? 5 : 3, eb = i ? 6 : 4, tb = i ? 10 : 8, kb = i ? 11 : 9, x = s * 0.255, ac = o.longSleeve ? sh : sk;
+      var sb = i ? 5 : 3, eb = i ? 6 : 4, tb = i ? 10 : 8, kb = i ? 11 : 9, x = s * 0.255 * CB.ax, ac = o.longSleeve ? sh : sk;
       // الدراع: بيبدأ جوه الكتف (دلتا) ويتشد مع الصدر، الكوع بيتشد مع الساعد
       L(p, sh, sb, [[1.54, 0.06, 0.07], [1.5, 0.088, 0.094], [1.42, 0.084, 0.088], [1.34, 0.074, 0.078]], x, 7, [[1.5, 1, 0.07]]);
       L(p, ac, sb, [[1.37, 0.07, 0.074], [1.29, 0.066, 0.07], [1.21, 0.056, 0.06]], x, 7, [[1.21, eb, 0.06]]);
@@ -174,7 +197,7 @@
     if (!G.charMat) G.charMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     var B = function (x, y, z, parent) { var b = new THREE.Bone(); b.position.set(x, y, z); if (parent) parent.add(b); return b; };
     var hips = B(0, 0.95, 0), chest = B(0, 0.2, 0, hips), head = B(0, 0.47, 0, chest);
-    var shL = B(0.255, 0.33, 0, chest), elL = B(0, -0.27, 0, shL), shR = B(-0.255, 0.33, 0, chest), elR = B(0, -0.27, 0, shR), hand = B(0, -0.28, 0.01, elR);
+    var ax = A.armX(o.body), shL = B(ax, 0.33, 0, chest), elL = B(0, -0.27, 0, shL), shR = B(-ax, 0.33, 0, chest), elR = B(0, -0.27, 0, shR), hand = B(0, -0.28, 0.01, elR);
     var thL = B(0.1, -0.02, 0, hips), knL = B(0, -0.4, 0, thL), thR = B(-0.1, -0.02, 0, hips), knR = B(0, -0.4, 0, thR);
     var bones = [hips, chest, head, shL, elL, shR, elR, hand, thL, knL, thR, knR];
     var mesh = new THREE.SkinnedMesh(geoFor(o), G.charMat);
@@ -236,6 +259,7 @@
       else { var kk = (k - 0.35) / 0.65, ek = 1 - Math.pow(1 - kk, 2); b.shR.rotation.x = -2.5 + ek * 3.2; b.shR.rotation.z = -0.43 + ek * 0.3; b.chest.rotation.y = 0.45 - ek * 0.85; b.elR.rotation.x = -0.7 * (1 - ek); b.chest.rotation.x += 0.15 * ek; }
       b.thL.rotation.x += -0.25; b.knL.rotation.x += 0.2; b.shL.rotation.x = -0.4;
     }
+    if (st.handsUp) { b.shL.rotation.set(-2.85, 0, 0.35); b.shR.rotation.set(-2.85, 0, -0.35); b.elL.rotation.x = b.elR.rotation.x = -0.5; b.head.rotation.x = 0.15; }
     if (st.gun) {
       var two = st.gun === 'khartoush';
       if (st.aim) {
@@ -330,7 +354,7 @@
     this.cd = W.cd; this.aimT = 0.6; this.atkCount = (this.atkCount || 0) + 1;
     var self = this, p = this.root.position, best = null, bd = 1e9;
     A.list.forEach(function (t) {
-      if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid') return;
+      if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid' || t.kind === 'guard') return;
       if (self.kind !== 'player' && t.kind !== 'player') return;
       var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (d > W.range || d < 0.01) return;
@@ -364,7 +388,9 @@
     var W = G.WEAP[this.weapon] || G.WEAP.fist, self = this, p = this.root.position, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     A.list.forEach(function (t) {
       if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid') return;
-      if (self.kind !== 'player' && t.kind !== 'player') return;
+      if (self.kind === 'guard') { if (t !== self.target) return; }
+      else if (self.kind !== 'player' && t.kind !== 'player') return;
+      if (self.kind === 'player' && t.kind === 'guard') return;
       var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
       t.takeHit(W.dmg * self.dmgMul, dx / d, dz / d, self);
@@ -377,6 +403,7 @@
     var p = this.root.position; A.spark(p.x - nx * 0.3, 1.35, p.z - nz * 0.3);
     this.knock = { x: nx * 5, z: nz * 5, t: 0.15 }; this.hurtT = 0.25;
     if (this.bar && this.kind !== 'player') { this.bar.visible = true; this.barT = 5; A.setBar(this.bar, this.hp / this.maxHp); }
+    if (this.kind === 'player' && from && from.root) { this.lastAttacker = from; this.lastAttackT = G.time; }
     if (this.onHit) this.onHit(from);
     if (this.hp <= 0) this.die(from);
   };
@@ -399,7 +426,7 @@
       if (this.hurtT > 0) { this.hurtT -= dt; st.hurt = this.hurtT / 0.25; }
       var GW = G.WEAP[this.weapon]; if (GW && GW.gun && !this.inVeh) st.gun = this.weapon;
       if (this.aimT > 0) this.aimT -= dt;
-      st.aim = this.aimT > 0 || !!this.aiming;
+      st.aim = this.aimT > 0 || !!this.aiming; if (this.heldT > 0) st.handsUp = true;
       if (this.inVeh) { st.seat = this.seatH; st.ride = this.inVeh.T.ride; st.speed = 0; }
       else if (this.sit != null) st.seat = this.sit;
     }
@@ -477,7 +504,8 @@
       if (dp > 110 && a.kind === 'resident') { a.remove(); A.spawnResident(pp); continue; }
       a.speed = 0;
       if (a.kind === 'resident') {
-        if (a.fleeT > 0) { a.fleeT -= dt; a.yaw = G.angLerp(a.yaw, Math.atan2(-dpx, -dpz), dt * 6); a.speed = 5.5; }
+        if (a.heldT > 0) { a.heldT -= dt; a.face(pp.x, pp.z, dt * 6); if (a.heldT <= 0) { a.mugged = true; a.fleeT = 9; G.game.mugPay(a); } }
+        else if (a.fleeT > 0) { a.fleeT -= dt; a.yaw = G.angLerp(a.yaw, Math.atan2(-dpx, -dpz), dt * 6); a.speed = 5.5; }
         else {
           var tx = a.target.x - p.x, tz = a.target.z - p.z, td = Math.sqrt(tx * tx + tz * tz);
           if (td < 1.2) a.target = A.sidewalkPoint(p, 35);
@@ -498,6 +526,15 @@
           a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 7);
           if (dp > 1.5) a.speed = pv ? 5 : 3.8; else if (Math.random() < dt * 1.4) a.attack();
         }
+      } else if (a.kind === 'guard') {
+        // البودي جارد: يمشي وراك ويضرب أي حد بيضايقك
+        var thr = null, la = P.lastAttacker;
+        if (la && !la.dead() && G.time - P.lastAttackT < 12 && G.dist2(la.root.position.x, la.root.position.z, pp.x, pp.z) < 25) thr = la;
+        if (!thr) A.list.some(function (e) { if (!e.dead() && ((e.kind === 'gang' && e.aggro) || (e.kind === 'police' && e.chase)) && G.dist2(e.root.position.x, e.root.position.z, pp.x, pp.z) < 14) { thr = e; return true; } return false; });
+        a.target = thr;
+        if (pv) { a.root.visible = false; a.root.position.set(pp.x - Math.sin(pv.yaw) * 3, 0, pp.z - Math.cos(pv.yaw) * 3); continue; }
+        if (thr) { var tq = thr.root.position, tdx = tq.x - p.x, tdz = tq.z - p.z, td2 = Math.sqrt(tdx * tdx + tdz * tdz); a.yaw = G.angLerp(a.yaw, Math.atan2(tdx, tdz), dt * 8); if (td2 > 1.5) a.speed = 5; else if (Math.random() < dt * 1.8) a.attack(); }
+        else { var off = a.slot, fx2 = pp.x + Math.sin(P.yaw + Math.PI + off) * 2.2, fz2 = pp.z + Math.cos(P.yaw + Math.PI + off) * 2.2, gx = fx2 - p.x, gz = fz2 - p.z, gd = Math.sqrt(gx * gx + gz * gz); if (gd > 0.8) { a.yaw = G.angLerp(a.yaw, Math.atan2(gx, gz), dt * 6); a.speed = Math.min(6.5, gd * 1.5); } else a.face(pp.x + Math.sin(P.yaw) * 6, pp.z + Math.cos(P.yaw) * 6, dt * 3); if (dp > 40) { a.root.position.set(fx2, 0, fz2); } }
       } else if (a.kind === 'kid') {
         var bl = a.ball, bp = bl.mesh.position, bx = bp.x - p.x, bz = bp.z - p.z, bd = Math.sqrt(bx * bx + bz * bz);
         if (bd > 0.6) { a.yaw = G.angLerp(a.yaw, Math.atan2(bx, bz), dt * 6); a.speed = Math.min(4, 1.5 + bd); }
@@ -512,6 +549,12 @@
       }
       a.animate(dt);
     }
+  };
+  A.spawnGuard = function (i) {
+    var pp = G.player.root.position;
+    var g = new Actor({ kind: 'guard', x: pp.x - 2 + i, z: pp.z - 2, hp: 160, weapon: 'shoma', dmgMul: 1, look: { shirt: '#111', pants: '#111', body: 'muscle', hairStyle: 'buzz', skin: G.pick(['#8a5a3a', '#a8714a', '#55341f']) }, label: 'بودي جارد', labelColor: '#9be37a' });
+    g.slot = [-0.6, 0.6, 0][i % 3]; g.onDie = function () { G.S.guards = Math.max(0, (G.S.guards || 0) - 1); G.ui.toast('واحد من الحراسة وقع'); };
+    return g;
   };
   // ---------- عيال بيلعبوا كورة ----------
   A.balls = [];

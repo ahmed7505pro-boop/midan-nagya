@@ -174,7 +174,7 @@
         var ap = a.root.position, ex = ap.x - p.x, ez = ap.z - p.z; if (Math.abs(ex) > 4 || Math.abs(ez) > 4) continue;
         var ed = Math.sqrt(ex * ex + ez * ez);
         if (ed < T.r + T.len * 0.8) {
-          if (a.kind === 'friend' || a.kind === 'sitter' || a.kind === 'kid' || this !== Vh.cur) { a.move(ex / ed * 1.5, ez / ed * 1.5); continue; }
+          if (a.kind === 'friend' || a.kind === 'sitter' || a.kind === 'kid' || a.kind === 'guard' || this !== Vh.cur) { a.move(ex / ed * 1.5, ez / ed * 1.5); continue; }
           a.takeHit(Math.abs(this.speed) * 3, ex / ed, ez / ed, this === Vh.cur ? G.player : null); this.speed *= 0.7;
         }
       }
@@ -206,6 +206,7 @@
   function aiDrive(v, dt) {
     var P = G.player, pp = P.root.position, p = v.root.position, tgt, limit = v.aiSpeed;
     if (v.ai === 'police') { tgt = [pp.x, pp.z]; limit = v.T.max * 0.85; }
+    else if (v.ai === 'uber') { tgt = [pp.x, pp.z]; limit = 9; }
     else if (v.ai === 'race') { tgt = v.racePts[v.wp]; limit = v.raceMax; }
     else {
       var step = v.fwd ? 1 : -1, end = v.fwd ? v.road.smp.length - 1 : 0;
@@ -227,7 +228,7 @@
       for (var i = 0; i < Vh.list.length && !block; i++) { var o = Vh.list[i]; if (o !== v && Math.abs(o.root.position.x - p.x) < 12 && Math.abs(o.root.position.z - p.z) < 12 && check(o.root.position)) block = true; }
       if (block) { thr = -1; limit = 0; }
     }
-    if (v.ai === 'police' && d < 5) thr = -0.5;
+    if ((v.ai === 'police' || v.ai === 'uber') && d < 5) thr = -0.5;
     if (v.speed > limit) thr = -0.4;
     if (v.finished) thr = -1;
     v.physics(dt, thr, steer);
@@ -242,12 +243,13 @@
       if (!v.ai) { v.root.visible = dp < cull; if (Math.abs(v.speed) > 0.05) v.physics(dt, 0, 0); continue; }
       v.root.visible = dp < cull || v.ai === 'police' || v.ai === 'race';
       if (v.ai === 'road' && dp > 120) continue; // بعيدة: تستنى
+      if (v.ai === 'parked') continue;
       aiDrive(v, dt);
     }
   };
   Vh.nearest = function (x, z, max) {
     var best = null, bd = max || 3;
-    Vh.list.forEach(function (v) { if (v.ai === 'police' || v.ai === 'race') return; var p = v.root.position, d = G.dist2(x, z, p.x, p.z) - v.T.len * 0.5; if (d < bd) { bd = d; best = v; } });
+    Vh.list.forEach(function (v) { if (v.ai === 'police' || v.ai === 'race' || v.ai === 'uber' || v.ai === 'parked') return; var p = v.root.position, d = G.dist2(x, z, p.x, p.z) - v.T.len * 0.5; if (d < bd) { bd = d; best = v; } });
     return best;
   };
   Vh.policeCars = [];

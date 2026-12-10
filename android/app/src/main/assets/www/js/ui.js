@@ -83,6 +83,7 @@
     G.story.cans.forEach(function (c) { dot(c.position.x, c.position.z, '#ff3b3b', 4); });
     if (G.net && G.net.remotes) Object.keys(G.net.remotes).forEach(function (kk) { var r = G.net.remotes[kk]; dot(r.cur.x, r.cur.z, '#ff9de2', 5); });
     if (G.story.markerPos) dot(G.story.markerPos.x, G.story.markerPos.z, '#ffcc29', 7);
+    var pt2 = G.phone.target && G.phone.target(); if (pt2) dot(pt2.x, pt2.z, '#b05cff', 8);
     var q = pt(pp.x, pp.z), yaw = G.veh.cur ? G.veh.cur.yaw : G.player.yaw;
     mx.translate(q[0], q[1]); mx.rotate(-yaw + Math.PI); mx.scale(u, u);
     mx.fillStyle = '#fff'; mx.beginPath(); mx.moveTo(0, -9); mx.lineTo(6, 7); mx.lineTo(0, 3); mx.lineTo(-6, 7); mx.closePath(); mx.fill(); mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.stroke();
@@ -190,7 +191,7 @@
     Object.keys(G.WEAP).forEach(function (k) {
       if (k === 'fist') return; var W = G.WEAP[k], has = G.S.weapons.indexOf(k) >= 0;
       h += '<div class="row"><div class="info">' + E(W.name) + '<small>' + (W.gun ? 'سلاح نار — مداه ' + G.num(W.range) + ' متر' : 'قوة الضربة ' + G.num(W.dmg)) + (has ? ' — معاك' : '') + '</small></div>' +
-        (has ? '<button class="alt" data-a="eq" data-i="' + k + '">امسكها</button>' : '<button data-a="buy" data-i="' + k + '"' + (G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
+        (G.S.career === 'dealer' && k !== 'matwa' ? '<button class="alt" disabled>ممنوع على الديلر</button>' : has ? '<button class="alt" data-a="eq" data-i="' + k + '">امسكها</button>' : '<button data-a="buy" data-i="' + k + '"' + (G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
       if (W.gun && has) h += '<div class="row"><div class="info">طلقات ' + E(W.name) + '<small>معاك ' + G.num((G.S.ammo || {})[k] || 0) + ' — العلبة فيها ' + G.num(W.ammo) + '</small></div><button data-a="ammo" data-i="' + k + '"' + (G.S.money < W.ammoPrice ? ' disabled' : '') + '>' + G.num(W.ammoPrice) + ' ج</button></div>';
     });
     U.modal(h + CLOSE, {
@@ -267,7 +268,7 @@
     U.modal(h, {
       quality: function (v) { s.quality = v; G.saveSettings(); G.game.applyQuality(); U.settings(back); },
       sound: function (v) { s.sound = v === 'true'; G.saveSettings(); G.audio.setVol(); U.settings(back); },
-      wipe: function (v, b) { if (b.textContent !== 'متأكد؟') { b.textContent = 'متأكد؟'; return; } G.store.del('midan_save_v1'); U.toast('اتمسح التقدم'); U.close(); G.game.toMenu(); },
+      wipe: function (v, b) { if (b.textContent !== 'متأكد؟') { b.textContent = 'متأكد؟'; return; } G.store.del('midan_save_v2'); U.toast('اتمسح التقدم'); U.close(); G.game.toMenu(); },
       done: function () { readInputs(); U.close(); if (back) back(); }
     });
     function readInputs() {
@@ -295,12 +296,13 @@
   };
   // ---------- اختيار الشخصية ----------
   U.creator = function (done, editing) {
-    var L = Object.assign({ skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '' }, G.S.look || {});
+    var L = Object.assign({ skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '', mus: '', body: 'normal' }, G.S.look || {});
+    var BT = [['normal', 'عادي'], ['thin', 'رفيع'], ['fat', 'تخين'], ['muscle', 'معضّل']], MU = [['', 'من غير'], ['yes', 'شنب']];
     var SK = ['#e2b48e', '#d39b6e', '#b07a50', '#95623d', '#734a2c', '#55341f'];
     var HS = [['short', 'قصير'], ['side', 'مفروق'], ['buzz', 'زيرو'], ['curly', 'كيرلي'], ['long', 'طويل'], ['bald', 'أصلع']];
     var HC = ['#111111', '#2a1a10', '#4a2e1a', '#7a5230', '#8a8a8a', '#6b2e1a'];
     var BR = [['thick', 'تقيلة'], ['thin', 'رفيعة'], ['none', 'من غير']];
-    var BD = [['', 'من غير'], ['mus', 'شنب'], ['beard', 'دقن'], ['full', 'دقن وشنب']];
+    var BD = [['', 'من غير'], ['light', 'خفيفة'], ['full', 'تقيلة']];
     function row(title, key, opts, col) {
       return '<h3>' + title + '</h3><div class="sws">' + opts.map(function (o) {
         var v = col ? o : o[0], on = L[key] === v ? ' on' : '';
@@ -308,18 +310,30 @@
       }).join('') + '</div>';
     }
     function draw() {
-      var h = '<h2>' + (editing ? 'غيّر شكلك' : 'اعمل شخصيتك') + '</h2>' + row('لون البشرة', 'skin', SK, true) + row('الشعر', 'hairStyle', HS) + row('لون الشعر والحواجب', 'hair', HC, true) +
-        row('الحواجب', 'brows', BR) + row('الدقن والشنب', 'beard', BD) +
+      var h = '<h2>' + (editing ? 'غيّر شكلك' : 'اعمل شخصيتك') + '</h2>' + row('الجسم', 'body', BT) + row('لون البشرة', 'skin', SK, true) + row('الشعر', 'hairStyle', HS) + row('لون الشعر والحواجب', 'hair', HC, true) +
+        row('الحواجب', 'brows', BR) + row('الدقن', 'beard', BD) + row('الشنب', 'mus', MU) +
         '<div class="row" style="border:0;margin-top:10px"><button class="alt" id="crRnd">شكل عشوائي</button><button id="crGo">' + (editing ? 'حفظ' : 'ابدأ') + '</button></div>';
       $('createP').innerHTML = h; G.game.preview(L);
     }
     $('createP').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return; G.audio.click();
       if (b.id === 'crGo') { G.S.look = L; done(L); return; }
-      if (b.id === 'crRnd') { L = { skin: G.pick(SK), hairStyle: G.pick(HS)[0], hair: G.pick(HC), brows: G.pick(BR)[0], beard: G.pick(BD)[0] }; draw(); return; }
+      if (b.id === 'crRnd') { L = { skin: G.pick(SK), hairStyle: G.pick(HS)[0], hair: G.pick(HC), brows: G.pick(BR)[0], beard: G.pick(BD)[0], mus: G.pick(MU)[0], body: G.pick(BT)[0] }; draw(); return; }
       var k = b.getAttribute('data-k'); if (k) { L[k] = b.getAttribute('data-v'); draw(); }
     };
     $('create').classList.remove('hide'); draw();
+  };
+  // ---------- اختيار المهنة ----------
+  U.CAREERS = {
+    groom: { n: 'عريس جنة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. وتقدر تسرق البيوت وتثبّت الناس في الشارع.', c: '#2f8f5e' },
+    dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٣ بودي جارد. عيبها: مش هتقدر تشيل غير مطوة، ومبتسرقش بيوت ولا تثبّت حد.', c: '#7a2d5a' },
+    sarsagy: { n: 'سرسجي', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه.', c: '#c8442e' }
+  };
+  U.career = function (done) {
+    var h = '<h2>اختار مهنتك</h2><p>المهنة بتحدد شغلك والتطبيقات اللي على موبايلك. مش هتقدر تغيّرها غير بلعبة جديدة.</p>';
+    Object.keys(U.CAREERS).forEach(function (k) { var c = U.CAREERS[k]; h += '<div class="row"><div class="info"><b style="color:' + c.c + ';filter:brightness(1.6)">' + c.n + '</b><small>' + E(c.d) + '</small></div><button data-c="' + k + '">اختار</button></div>'; });
+    $('createP').innerHTML = h; $('create').classList.remove('hide');
+    $('createP').onclick = function (e) { var b = e.target.closest('[data-c]'); if (!b) return; G.audio.ok(); G.S.career = b.getAttribute('data-c'); $('create').classList.add('hide'); done(); };
   };
   U.netMsg = function (t) { var m = $('msgNet'); if (m) m.textContent = t; else U.toast(t, 3500); };
 
@@ -329,5 +343,6 @@
     $('bMis').onclick = function () { if (!U.open) U.missions(); };
     $('bInv').onclick = function () { if (!U.open) U.inventory(); };
     $('bVeh').onclick = function () { if (!U.open) U.vehicles(); };
+    $('bPhone').onclick = function () { if (!U.open) G.phone.open(); };
   };
 })();

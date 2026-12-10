@@ -59,7 +59,7 @@
   function flush(scene) {
     Object.keys(buckets).forEach(function (k) {
       var kind = k.split(':')[0], list = buckets[k];
-      var mat = kind === 'bld' ? W.bldMat : kind === 'sky' ? W.skyMat : W.flatMat;
+      var mat = kind.indexOf('bld') === 0 ? W.bldMats[+kind.slice(3)] : kind === 'sky' ? W.skyMat : W.flatMat;
       for (var s = 0; s < list.length; s += 1500) {
         var m = new THREE.Mesh(merge(list.slice(s, s + 1500), kind !== 'flat'), mat);
         m.receiveShadow = true; m.castShadow = kind !== 'sky';
@@ -249,14 +249,30 @@
 
   // ================= المباني =================
   var WALLS = ['#b9603f', '#d8c39d', '#a8a39a', '#e1a68e', '#9cc0c9', '#c9d39b', '#cf8a54', '#e9dcc0', '#8d6e5c', '#c7b8a2', '#b48b6e'];
-  function winTex(lit) {
+  // ٥ أشكال شبابيك مختلفة: قوس، مستطيل بشيش، شباكين جنب بعض، باب بلكونة، شباك صغير مربع
+  W.WINSTYLES = 5;
+  function winTex(lit, st) {
     var c = document.createElement('canvas'); c.width = 64; c.height = 64; var x = c.getContext('2d');
     x.fillStyle = lit ? '#000' : '#fff'; x.fillRect(0, 0, 64, 64);
     if (!lit) { x.fillStyle = 'rgba(0,0,0,.1)'; x.fillRect(0, 58, 64, 6); x.fillStyle = 'rgba(0,0,0,.05)'; x.fillRect(0, 0, 64, 3); }
-    // شباك بقوس من فوق
-    x.fillStyle = lit ? '#ffcf7a' : '#363842';
-    x.beginPath(); x.moveTo(20, 48); x.lineTo(20, 24); x.arc(32, 24, 12, Math.PI, 0); x.lineTo(44, 48); x.closePath(); x.fill();
-    if (!lit) { x.fillStyle = '#6a4c32'; x.fillRect(16, 48, 32, 4); x.fillStyle = '#7d9fb6'; x.fillRect(23, 22, 8, 24); x.fillRect(33, 22, 8, 24); }
+    var glass = lit ? '#ffcf7a' : '#363842', frame = '#6a4c32', pane = '#7d9fb6', shut = '#3f6b4a';
+    function r(c2, a, b, w, h) { x.fillStyle = c2; x.fillRect(a, b, w, h); }
+    if (st === 0) { // قوس
+      x.fillStyle = glass; x.beginPath(); x.moveTo(20, 48); x.lineTo(20, 24); x.arc(32, 24, 12, Math.PI, 0); x.lineTo(44, 48); x.closePath(); x.fill();
+      if (!lit) { r(frame, 16, 48, 32, 4); r(pane, 23, 22, 8, 24); r(pane, 33, 22, 8, 24); }
+    } else if (st === 1) { // مستطيل بشيش مفتوح
+      r(glass, 22, 14, 20, 34);
+      if (!lit) { r(pane, 24, 16, 7, 30); r(pane, 33, 16, 7, 30); for (var i = 0; i < 6; i++) { r(shut, 10, 14 + i * 6, 10, 4); r(shut, 44, 14 + i * 6, 10, 4); } r(frame, 18, 48, 28, 3); }
+    } else if (st === 2) { // شباكين جنب بعض
+      r(glass, 10, 18, 18, 26); r(glass, 36, 18, 18, 26);
+      if (!lit) { r(pane, 12, 20, 14, 10); r(pane, 38, 20, 14, 10); r(frame, 8, 44, 48, 3); r('#d8d0c0', 8, 14, 48, 3); }
+    } else if (st === 3) { // باب بلكونة طويل بسور
+      r(glass, 20, 8, 24, 50);
+      if (!lit) { r(pane, 22, 10, 9, 22); r(pane, 33, 10, 9, 22); r('#4a3a2c', 22, 34, 20, 22); for (var j = 0; j < 6; j++) r('#2b2b2b', 14 + j * 7, 42, 2, 16); r('#2b2b2b', 12, 42, 40, 2); }
+    } else { // شباك صغير مربع بحديد
+      r(glass, 22, 20, 20, 20);
+      if (!lit) { r(pane, 24, 22, 16, 16); for (var k = 0; k < 4; k++) r('#2b2b2b', 25 + k * 5, 20, 1.5, 20); r(frame, 20, 40, 24, 3); }
+    }
     var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   // عمارة: مركزها cx,cz ودورانها ry، الوش (+z المحلي) ناحية الشارع
@@ -269,7 +285,7 @@
       for (var v = 0; v < 4; v++) { var i = f * 4 + v; uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv); }
     }
     E.set(0, ry, 0); Q.setFromEuler(E); M4.compose(V.set(cx, y0 + h / 2, cz), Q, S3.set(1, 1, 1)); g.applyMatrix4(M4);
-    colorize(g, hex); push('bld', g, cx, cz);
+    colorize(g, hex); push('bld' + (opt.style != null ? opt.style : Math.floor(Math.random() * W.WINSTYLES)), g, cx, cz);
     if (!opt.noCol) addOBB(cx, cz, w / 2, d / 2, ry, 'b');
     var c = Math.cos(ry), s = Math.sin(ry);
     function L(lx, lz) { return [cx + lx * c + lz * s, cz - lx * s + lz * c]; }
@@ -370,7 +386,6 @@
     add(CYL, '#c8442e', 0, 4.8, 0, 0, 1.4, 0.5, 1.4); add(CYL, '#f2f0ea', 0, 5.3, 0, 0, 1.4, 0.5, 1.4); add(CYL, '#222', 0, 5.8, 0, 0, 1.4, 0.5, 1.4);
     W.circles.push({ x: 0, z: 0, r: 9 });
     palm(5, 3); palm(-5, -3); palm(-3, 5); palm(3, -5);
-    add(CYL, '#a49b8b', 135, 0.16, -95, 0, 15, 0.3, 15); add(CYL, '#5d9a40', 135, 0.33, -95, 0, 13, 0.1, 13); palm(135, -95); W.circles.push({ x: 135, z: -95, r: 7 });
 
     // ---- الناصية ----
     f = new Frame({ x: 15, z: -15, ry: -Math.PI / 4 }); W.places.naseya = { x: 13, z: -13, name: 'الناصية' };
@@ -783,7 +798,8 @@
   };
   function buildAll(scene) {
     var wd = winTex(false), wl = winTex(true);
-    W.bldMat = new THREE.MeshLambertMaterial({ map: wd, vertexColors: true, emissive: 0xffffff, emissiveMap: wl, emissiveIntensity: 0 });
+    W.bldMats = []; for (var ws = 0; ws < W.WINSTYLES; ws++) W.bldMats.push(new THREE.MeshLambertMaterial({ map: winTex(false, ws), vertexColors: true, emissive: 0xffffff, emissiveMap: winTex(true, ws), emissiveIntensity: 0 }));
+    W.bldMat = W.bldMats[0];
     W.skyMat = new THREE.MeshLambertMaterial({ map: wd, vertexColors: true, emissive: 0xffffff, emissiveMap: wl, emissiveIntensity: 0 });
     W.flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     add(BOX, '#bba57f', 0, -0.06, 0, 0, 560, 0.1, 560);
@@ -811,7 +827,7 @@
     var sx = Math.cos(a) * 60, sy = Math.max(el, 0.25) * 80;
     if (focus) { W.sun.position.set(focus.x + sx, sy, focus.z + 30); W.sun.target.position.set(focus.x, 0, focus.z); }
     var glow = G.clamp((0.6 - day) * 2, 0, 1);
-    W.lampMat.emissiveIntensity = glow * 1.8; W.bldMat.emissiveIntensity = glow * 0.85; W.skyMat.emissiveIntensity = glow * 0.6;
+    W.lampMat.emissiveIntensity = glow * 1.8; W.bldMats.forEach(function (m) { m.emissiveIntensity = glow * 0.85; }); W.skyMat.emissiveIntensity = glow * 0.6;
   };
 
   // ================= مسار الـ GPS على الشوارع =================
@@ -875,7 +891,7 @@
         x.beginPath(); r.smp.forEach(function (p, i) { var q = W.toMini(p.x, p.z); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.stroke();
       });
     });
-    x.fillStyle = '#5d9a40'; [[0, 0, 8.5], [135, -95, 6.5]].forEach(function (cc) { var q = W.toMini(cc[0], cc[1]); x.beginPath(); x.arc(q[0], q[1], cc[2] * k, 0, 7); x.fill(); });
+    x.fillStyle = '#5d9a40'; [[0, 0, 8.5]].forEach(function (cc) { var q = W.toMini(cc[0], cc[1]); x.beginPath(); x.arc(q[0], q[1], cc[2] * k, 0, 7); x.fill(); });
     x.direction = 'rtl'; x.textAlign = 'center'; x.font = 'bold 17px Cairo, sans-serif';
     if (false) Object.keys(W.places).forEach(function (n) {
       var p = W.places[n]; if (!p || !p.name || n === 'stop' || n === 'sona' || p.secret) return;

@@ -40,20 +40,21 @@ G.newState = function () {
   return {
     money: 50, rep: 0, hp: 100, time: 9, introDone: false,
     pos: [0, 0, -96], weapons: ['fist'], equipped: 'fist', unlocked: ['fist'],
-    vehicles: [], clothes: { shirt: '#3d6fb6', pants: '#2b2b33', cap: '' }, look: { skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '' }, ammo: {}, stolen: [], robbed: {}, days: 0,
+    vehicles: [], clothes: { shirt: '#3d6fb6', pants: '#2b2b33', cap: '' }, look: { skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '', mus: '', body: 'normal' }, career: 'groom', guards: 0, msgs: [], stock: 0, mugged: 0, ammo: {}, stolen: [], robbed: {}, days: 0,
     done: {}, wantedLv: 0
   };
 };
 G.S = G.newState();
-G.hasSave = function () { return !!G.store.get('midan_save_v1'); };
+G.hasSave = function () { return !!G.store.get('midan_save_v2'); };
 G.save = function (quiet) {
   if (G.player) { var p = G.player.root.position; G.S.pos = [p.x, 0, p.z]; }
   G.S.wantedLv = 0;
-  var ok = G.store.set('midan_save_v1', G.S);
+  var ok = G.store.set('midan_save_v2', G.S);
   if (!quiet && G.ui) G.ui.toast(ok ? 'اتحفظت اللعبة' : 'معرفتش أحفظ اللعبة');
 };
-G.load = function () {
-  var s = G.store.get('midan_save_v1');
+G.store.del('midan_save_v1'); // بداية جديدة للكل
+  G.load = function () {
+  var s = G.store.get('midan_save_v2');
   G.S = Object.assign(G.newState(), s || {});
   return !!s;
 };
