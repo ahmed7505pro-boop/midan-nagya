@@ -255,7 +255,7 @@
     for (var i = couriers.length - 1; i >= 0; i--) {
       var c = couriers[i]; c.t -= dt; if (c.t > 0) continue;
       couriers.splice(i, 1);
-      if (Math.random() < 0.06) { Ph.msg('المندوب', 'الحكومة مسكتني وأنا رايح لـ' + c.o.n + '.. البضاعة راحت.'); continue; }
+      if (Math.random() < 0.01) { Ph.msg('المندوب', 'الحكومة مسكتني وأنا رايح لـ' + c.o.n + '.. البضاعة راحت.'); continue; }
       var m = c.o.q * c.o.p; G.S.money += m; G.S.rep = Math.min(100, G.S.rep + 1); G.audio.coin();
       G.ui.toast('المندوب وصّل لـ' + c.o.n + ': +' + G.num(m) + ' ج'); G.save(true);
     }
