@@ -128,8 +128,23 @@
     // الرقبة والراس
     L(p, sk, 2, [[1.52, 0.06, 0.058], [1.6, 0.054, 0.056, 0.006], [1.64, 0.05, 0.054, 0.012]], 0, 6, [NECK]);
     L(p, sk, 2, [[1.6, 0.046, 0.05, 0.042], [1.635, 0.074, 0.085, 0.03], [1.69, 0.092, 0.107, 0.015], [1.76, 0.098, 0.113, 0.004], [1.83, 0.094, 0.108, -0.004], [1.89, 0.07, 0.083, -0.01], [1.93, 0.024, 0.033, -0.012]]);
-    L(p, hr, 2, [[1.79, 0.102, 0.115, -0.01], [1.85, 0.096, 0.11, -0.008], [1.9, 0.073, 0.086, -0.012], [1.937, 0.027, 0.036, -0.012]]);
-    L(p, hr, 2, [[1.7, 0.08, 0.04, -0.075], [1.79, 0.093, 0.05, -0.068]], 0, 6);
+    var hs = o.hairStyle || 'short';
+    if (hs === 'short' || hs === 'side') {
+      L(p, hr, 2, [[1.79, 0.102, 0.115, -0.01], [1.85, 0.096, 0.11, -0.008], [1.9, 0.073, 0.086, -0.012], [1.937, 0.027, 0.036, -0.012]]);
+      L(p, hr, 2, [[1.7, 0.08, 0.04, -0.075], [1.79, 0.093, 0.05, -0.068]], 0, 6);
+      if (hs === 'side') p.push(P(new THREE.BoxGeometry(1, 1, 1), hr, 0.03, 1.875, 0.085, 0.15, 0.04, 0.06, 0.25, 0, -0.25, 2));
+    } else if (hs === 'buzz') {
+      L(p, hr, 2, [[1.8, 0.1, 0.112, -0.008], [1.86, 0.094, 0.108, -0.006], [1.91, 0.07, 0.083, -0.01], [1.934, 0.026, 0.034, -0.012]]);
+    } else if (hs === 'curly') {
+      L(p, hr, 2, [[1.76, 0.112, 0.124, -0.015], [1.84, 0.125, 0.135, -0.01], [1.92, 0.105, 0.115, -0.012], [1.97, 0.05, 0.06, -0.012]], 0, 9);
+      L(p, hr, 2, [[1.66, 0.09, 0.05, -0.08], [1.78, 0.115, 0.07, -0.07]], 0, 7);
+    } else if (hs === 'long') {
+      L(p, hr, 2, [[1.79, 0.104, 0.117, -0.01], [1.85, 0.098, 0.112, -0.008], [1.9, 0.074, 0.087, -0.012], [1.94, 0.028, 0.037, -0.012]]);
+      L(p, hr, 2, [[1.52, 0.09, 0.04, -0.085], [1.62, 0.1, 0.05, -0.08], [1.8, 0.106, 0.07, -0.06]], 0, 7);
+    }
+    // الحواجب
+    var bw = o.brows === 'thick' ? 0.024 : o.brows === 'thin' ? 0.011 : 0;
+    if (bw) { p.push(P(new THREE.BoxGeometry(1, 1, 1), o.browC || hr, 0.04, 1.795, 0.11, 0.045, bw, 0.014, 0, 0, -0.12, 2)); p.push(P(new THREE.BoxGeometry(1, 1, 1), o.browC || hr, -0.04, 1.795, 0.11, 0.045, bw, 0.014, 0, 0, 0.12, 2)); }
     p.push(P(taper([0.018, 0.021], [0.011, 0.011], 0.055, 4), sk, 0, 1.74, 0.122, 1, 1, 1, 0.35, 0, 0, 2));
     p.push(P(new THREE.BoxGeometry(1, 1, 1), '#1a1410', 0.04, 1.772, 0.108, 0.026, 0.014, 0.01, 0, 0, 0, 2));
     p.push(P(new THREE.BoxGeometry(1, 1, 1), '#1a1410', -0.04, 1.772, 0.108, 0.026, 0.014, 0.01, 0, 0, 0, 2));
@@ -174,7 +189,7 @@
     if (u.wType === type && (u.weapon || type === 'fist')) return;
     if (u.weapon) { u.hand.remove(u.weapon); u.weapon = null; }
     u.wType = type;
-    if (type && type !== 'fist') { u.weapon = A.weaponModel(type); if (u.weapon) u.hand.add(u.weapon); }
+    if (type && type !== 'fist') { u.weapon = A.weaponModel(type); if (u.weapon) { if (G.WEAP[type] && G.WEAP[type].gun) { u.weapon.rotation.x = Math.PI / 2; u.weapon.position.set(0, -0.02, 0.03); } u.hand.add(u.weapon); } }
   };
 
   // ---------- الحركة (مشي، جري، وقفة، ضرب، قعدة، موت) ----------
@@ -221,7 +236,19 @@
       else { var kk = (k - 0.35) / 0.65, ek = 1 - Math.pow(1 - kk, 2); b.shR.rotation.x = -2.5 + ek * 3.2; b.shR.rotation.z = -0.43 + ek * 0.3; b.chest.rotation.y = 0.45 - ek * 0.85; b.elR.rotation.x = -0.7 * (1 - ek); b.chest.rotation.x += 0.15 * ek; }
       b.thL.rotation.x += -0.25; b.knL.rotation.x += 0.2; b.shL.rotation.x = -0.4;
     }
-    if (st.aim) { b.shR.rotation.set(-1.5, 0, 0.05); b.elR.rotation.x = 0; b.chest.rotation.y = 0.15; if (st.two) { b.shL.rotation.set(-1.3, 0, -0.55); b.elL.rotation.x = -0.4; } }
+    if (st.gun) {
+      var two = st.gun === 'khartoush';
+      if (st.aim) {
+        // تنشين: الدراع مفرود قدام على مستوى العين
+        if (two) { b.shR.rotation.set(-1.35, 0, 0.35); b.elR.rotation.x = -0.35; b.shL.rotation.set(-1.25, 0, -0.7); b.elL.rotation.x = -0.25; b.chest.rotation.y = 0.25; }
+        else { b.shR.rotation.set(-1.52, 0, 0.1); b.elR.rotation.x = 0; b.shL.rotation.set(-1.35, 0, -0.45); b.elL.rotation.x = -0.5; b.chest.rotation.y = 0.12; }
+        b.head.rotation.x = 0.05;
+      } else {
+        // ماسك السلاح جنبه ومستعد
+        if (two) { b.shR.rotation.set(-0.45, 0, 0.1); b.elR.rotation.x = -1.0; b.shL.rotation.set(-0.55, 0, -0.5); b.elL.rotation.x = -0.75; }
+        else { b.shR.rotation.set(-0.35 + b.shR.rotation.x * 0.2, 0, -0.08); b.elR.rotation.x = -1.0; }
+      }
+    }
     if (st.hurt > 0) { b.chest.rotation.x -= 0.35 * st.hurt; b.head.rotation.x -= 0.3 * st.hurt; }
   };
 
@@ -311,10 +338,12 @@
       if (!A.clearLine(p.x, p.z, q.x, q.z)) return;
       var score = d * (2 - c); if (score < bd) { bd = score; best = t; }
     });
+    if (this.aiming) best = G.game.aimTarget || null;
     if (best) self.yaw = Math.atan2(best.root.position.x - p.x, best.root.position.z - p.z);
     var fx = Math.sin(self.yaw), fz = Math.cos(self.yaw), hx = p.x + fx * 0.6 - fz * 0.2, hz = p.z + fz * 0.6 + fx * 0.2;
     G.audio.bang(W.dmg > 50); A.spark(hx, 1.45, hz);
     var ex = best ? best.root.position.x : p.x + fx * W.range, ez = best ? best.root.position.z : p.z + fz * W.range;
+    if (!best) { var steps = Math.ceil(W.range / 0.8); for (var si = 1; si <= steps; si++) { var tx = p.x + fx * si * 0.8, tz = p.z + fz * si * 0.8; if (G.world.inside(tx, tz)) { ex = tx; ez = tz; A.spark(tx, 1.3, tz); break; } } }
     A.tracer(hx, hz, ex, ez);
     if (best) { var dd = G.dist2(p.x, p.z, ex, ez), fall = W.dmg > 50 ? G.clamp(1.3 - dd / W.range, 0.35, 1) : 1; best.takeHit(W.dmg * fall * self.dmgMul, fx, fz, self); }
     if (this.kind === 'player') { if (G.net) G.net.tryHit(p, fx, fz, W); G.game.crime(1, 'ضرب نار في الشارع!', 0.25); }
@@ -368,7 +397,9 @@
     else {
       if (this.atkT >= 0) { this.atkT += dt / 0.35; if (this.atkT >= 1) this.atkT = -1; else st.atk = this.atkT; }
       if (this.hurtT > 0) { this.hurtT -= dt; st.hurt = this.hurtT / 0.25; }
-      if (this.aimT > 0) { this.aimT -= dt; st.aim = true; st.two = this.weapon === 'khartoush'; }
+      var GW = G.WEAP[this.weapon]; if (GW && GW.gun && !this.inVeh) st.gun = this.weapon;
+      if (this.aimT > 0) this.aimT -= dt;
+      st.aim = this.aimT > 0 || !!this.aiming;
       if (this.inVeh) { st.seat = this.seatH; st.ride = this.inVeh.T.ride; st.speed = 0; }
       else if (this.sit != null) st.seat = this.sit;
     }

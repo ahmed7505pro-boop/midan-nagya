@@ -86,20 +86,22 @@
   function clean(s) {
     return {
       n: str(s.n, 14), x: G.clamp(num(s.x, 0), -120, 120), z: G.clamp(num(s.z, 0), -120, 120), r: num(s.r, 0), v: G.VTYPES[s.v] ? s.v : '', vr: num(s.vr, 0),
-      sp: G.clamp(num(s.sp, 0), 0, 40), a: num(s.a, 0), k: !!s.k, sh: col(s.sh) || '#3d6fb6', pa: col(s.pa) || '#2b2b33', cp: col(s.cp), w: G.WEAP[s.w] ? s.w : 'fist'
+      sp: G.clamp(num(s.sp, 0), 0, 40), a: num(s.a, 0), k: !!s.k, sh: col(s.sh) || '#3d6fb6', pa: col(s.pa) || '#2b2b33', cp: col(s.cp), w: G.WEAP[s.w] ? s.w : 'fist',
+      sk: col(s.sk) || '#b07a50', hc: col(s.hc) || '#1b1410', hs: ['short', 'side', 'buzz', 'curly', 'long', 'bald'].indexOf(s.hs) >= 0 ? s.hs : 'short', br: ['thick', 'thin', 'none'].indexOf(s.br) >= 0 ? s.br : 'thick', bd: ['', 'mus', 'beard', 'full'].indexOf(s.bd) >= 0 ? s.bd : '', am: !!s.am
     };
   }
   function myState() {
     var P = G.player, p = P.root.position, v = G.veh.cur, c = G.S.clothes;
-    return { n: G.settings.name || 'ابن المنطقة', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), v: v ? v.type : '', vr: v ? +v.yaw.toFixed(2) : 0, sp: +(v ? Math.abs(v.speed) : P.speed).toFixed(1), a: P.atkCount || 0, k: P.ko(), sh: c.shirt, pa: c.pants, cp: c.cap, w: G.S.equipped };
+    return { n: G.settings.name || 'ابن المنطقة', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), v: v ? v.type : '', vr: v ? +v.yaw.toFixed(2) : 0, sp: +(v ? Math.abs(v.speed) : P.speed).toFixed(1), a: P.atkCount || 0, k: P.ko(), sh: c.shirt, pa: c.pants, cp: c.cap, w: G.S.equipped, sk: G.S.look.skin, hc: G.S.look.hair, hs: G.S.look.hairStyle, br: G.S.look.brows, bd: G.S.look.beard, am: !!P.aiming };
   }
 
   function applyState(id, s) {
     var r = N.remotes[id];
-    var look = s.sh + s.pa + s.cp;
+    var look = [s.sh, s.pa, s.cp, s.sk, s.hc, s.hs, s.br, s.bd].join();
     if (r && r.look !== look) { G.scene.remove(r.root); r = null; delete N.remotes[id]; }
     if (!r) {
-      var root = new THREE.Group(), m = G.actors.makeModel({ shirt: s.sh, pants: s.pa, cap: s.cp || undefined });
+      var saved = G.S.look, saveC = G.S.clothes; G.S.clothes = { shirt: s.sh, pants: s.pa, cap: s.cp }; var lk = G.game.playerLook({ skin: s.sk, hair: s.hc, hairStyle: s.hs, brows: s.br, beard: s.bd }); G.S.clothes = saveC; G.S.look = saved;
+      var root = new THREE.Group(), m = G.actors.makeModel(lk);
       root.add(m); var lbl = G.actors.label(s.n || 'لاعب', '#ff9de2'); m.add(lbl);
       G.scene.add(root);
       r = N.remotes[id] = { root: root, m: m, look: look, cur: { x: s.x, z: s.z, r: s.r }, name: s.n, vModel: null, vType: '', a: s.a, walkT: 0 };
@@ -160,7 +162,7 @@
         r.m.position.set(0, 0, 0); r.root.rotation.y = G.angLerp(r.root.rotation.y, t.r, k);
         if (r.atkT > 0) r.atkT -= dt;
         r.deadT = t.k ? Math.min(1, (r.deadT || 0) + dt / 0.7) : 0;
-        G.actors.pose(r.m, { speed: t.sp, atk: r.atkT > 0 ? 1 - r.atkT / 0.35 : -1, dead: r.deadT, seat: null }, dt);
+        var gw = G.WEAP[t.w]; G.actors.pose(r.m, { speed: t.sp, atk: r.atkT > 0 && !(gw && gw.gun) ? 1 - r.atkT / 0.35 : -1, dead: r.deadT, seat: null, gun: gw && gw.gun ? t.w : null, aim: t.am || (r.atkT > 0 && gw && gw.gun) }, dt);
       }
     });
   };

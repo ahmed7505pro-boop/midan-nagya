@@ -244,10 +244,11 @@
   U.pause = function () {
     U.modal('<h2>استراحة</h2><div class="col" style="margin:auto">' +
       '<button data-a="resume">كمّل اللعب</button><button class="alt" data-a="save">احفظ اللعبة</button>' +
-      '<button class="alt" data-a="net">العب مع صحابك</button><button class="alt" data-a="set">الإعدادات</button><button class="red" data-a="menu">القائمة الرئيسية</button></div>', {
+      '<button class="alt" data-a="look">غيّر شكلك</button><button class="alt" data-a="net">العب مع صحابك</button><button class="alt" data-a="set">الإعدادات</button><button class="red" data-a="menu">القائمة الرئيسية</button></div>', {
       resume: U.close, save: function () { G.save(); },
       set: function () { U.settings(U.pause); },
       net: function () { U.netMenu(); },
+      look: function () { U.close(); var gm = G.game.mode; G.game.editLook(); },
       menu: function () { G.save(true); U.close(); G.game.toMenu(); }
     });
   };
@@ -289,6 +290,34 @@
       leave: function () { N.leave(); U.netMenu(); }
     });
     function saveName() { var n = $('nName'); s.name = (n && n.value.trim()) || 'ابن المنطقة'; s.name = s.name.slice(0, 14); G.saveSettings(); }
+  };
+  // ---------- اختيار الشخصية ----------
+  U.creator = function (done, editing) {
+    var L = Object.assign({ skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '' }, G.S.look || {});
+    var SK = ['#e2b48e', '#d39b6e', '#b07a50', '#95623d', '#734a2c', '#55341f'];
+    var HS = [['short', 'قصير'], ['side', 'مفروق'], ['buzz', 'زيرو'], ['curly', 'كيرلي'], ['long', 'طويل'], ['bald', 'أصلع']];
+    var HC = ['#111111', '#2a1a10', '#4a2e1a', '#7a5230', '#8a8a8a', '#6b2e1a'];
+    var BR = [['thick', 'تقيلة'], ['thin', 'رفيعة'], ['none', 'من غير']];
+    var BD = [['', 'من غير'], ['mus', 'شنب'], ['beard', 'دقن'], ['full', 'دقن وشنب']];
+    function row(title, key, opts, col) {
+      return '<h3>' + title + '</h3><div class="sws">' + opts.map(function (o) {
+        var v = col ? o : o[0], on = L[key] === v ? ' on' : '';
+        return col ? '<button class="c' + on + '" data-k="' + key + '" data-v="' + v + '" style="background:' + v + '" aria-label="لون"></button>' : '<button class="' + on.trim() + '" data-k="' + key + '" data-v="' + v + '">' + o[1] + '</button>';
+      }).join('') + '</div>';
+    }
+    function draw() {
+      var h = '<h2>' + (editing ? 'غيّر شكلك' : 'اعمل شخصيتك') + '</h2>' + row('لون البشرة', 'skin', SK, true) + row('الشعر', 'hairStyle', HS) + row('لون الشعر والحواجب', 'hair', HC, true) +
+        row('الحواجب', 'brows', BR) + row('الدقن والشنب', 'beard', BD) +
+        '<div class="row" style="border:0;margin-top:10px"><button class="alt" id="crRnd">شكل عشوائي</button><button id="crGo">' + (editing ? 'حفظ' : 'ابدأ') + '</button></div>';
+      $('createP').innerHTML = h; G.game.preview(L);
+    }
+    $('createP').onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return; G.audio.click();
+      if (b.id === 'crGo') { G.S.look = L; done(L); return; }
+      if (b.id === 'crRnd') { L = { skin: G.pick(SK), hairStyle: G.pick(HS)[0], hair: G.pick(HC), brows: G.pick(BR)[0], beard: G.pick(BD)[0] }; draw(); return; }
+      var k = b.getAttribute('data-k'); if (k) { L[k] = b.getAttribute('data-v'); draw(); }
+    };
+    $('create').classList.remove('hide'); draw();
   };
   U.netMsg = function (t) { var m = $('msgNet'); if (m) m.textContent = t; else U.toast(t, 3500); };
 

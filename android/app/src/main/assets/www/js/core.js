@@ -40,7 +40,7 @@ G.newState = function () {
   return {
     money: 50, rep: 0, hp: 100, time: 9, introDone: false,
     pos: [0, 0, -96], weapons: ['fist'], equipped: 'fist', unlocked: ['fist'],
-    vehicles: [], clothes: { shirt: '#3d6fb6', pants: '#2b2b33', cap: '' }, ammo: {}, stolen: [], robbed: {}, days: 0,
+    vehicles: [], clothes: { shirt: '#3d6fb6', pants: '#2b2b33', cap: '' }, look: { skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '' }, ammo: {}, stolen: [], robbed: {}, days: 0,
     done: {}, wantedLv: 0
   };
 };
@@ -180,7 +180,7 @@ G.setupInput = function () {
     b.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); I[key] = true; G.audio.init(); }, { passive: false });
     b.addEventListener('mousedown', function () { I[key] = true; });
   }
-  hold('bAtk', 'atk'); hold('bInt', 'int'); hold('bHorn', 'horn'); hold('bJump', 'jump');
+  hold('bAtk', 'atk'); hold('bInt', 'int'); hold('bHorn', 'horn'); hold('bJump', 'jump'); hold('bAim', 'aimT');
   var run = G.$('bRun');
   function tRun(e) { if (e) { e.preventDefault(); e.stopPropagation(); } I.run = !I.run; run.classList.toggle('on', I.run); }
   run.addEventListener('touchstart', tRun, { passive: false });
@@ -191,6 +191,7 @@ G.setupInput = function () {
     if (e.code === 'KeyE') I.int = true;
     if (e.code === 'KeyH') I.horn = true;
     if (e.code === 'KeyF') I.jump = true;
+    if (e.code === 'KeyR') I.aimT = true;
     if (e.code === 'ShiftLeft') { I.run = true; run.classList.add('on'); }
   });
   window.addEventListener('keyup', function (e) {

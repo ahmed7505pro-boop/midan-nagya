@@ -77,15 +77,40 @@
 
   // ---------- البطل ----------
   function makePlayer() {
-    var c = G.S.clothes;
-    var P = new G.actors.Actor({ kind: 'player', x: G.S.pos[0], z: G.S.pos[2], hp: 100, look: { shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: '#b07a50', hair: '#1b1410' } });
+    var P = new G.actors.Actor({ kind: 'player', x: G.S.pos[0], z: G.S.pos[2], hp: 100, look: game.playerLook() });
     P.hp = G.S.hp || 100; P.r = 0.36;
     P.onDie = function () { P.koWait = 2.8; };
     P.onHit = function () { P.lastHurt = G.time; };
     G.player = P; game.equip(G.S.equipped);
   }
-  game.refreshLook = function () {
-    var c = G.S.clothes; G.player.setModel({ shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: '#b07a50', hair: '#1b1410' });
+  game.playerLook = function (lk) {
+    var c = G.S.clothes, l = Object.assign({ skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '' }, lk || G.S.look || {});
+    var o = { shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: l.skin, hair: l.hair, hairStyle: l.hairStyle, brows: l.brows, browC: l.hair };
+    if (l.beard === 'mus' || l.beard === 'full') o.mustache = true;
+    if (l.beard === 'beard' || l.beard === 'full') { o.beard = true; o.beardC = l.hair; }
+    if (l.hairStyle === 'bald') o.hairStyle = 'none';
+    return o;
+  };
+  game.refreshLook = function () { G.player.setModel(game.playerLook()); };
+  // ---------- اختيار الشخصية: موديل معروض بيلف ----------
+  var prev = null, prevSpot = new THREE.Vector3(0, 0, -360), createDone = null;
+  function buildPreviewSet() {
+    var g = new THREE.Group(); g.position.copy(prevSpot);
+    var fl = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.2, 24), new THREE.MeshLambertMaterial({ color: 0x6b4a2f })); fl.position.y = -0.1; g.add(fl);
+    var bg = new THREE.Mesh(new THREE.PlaneGeometry(30, 14), new THREE.MeshBasicMaterial({ color: 0x1f8a83 })); bg.position.set(0, 4, -5); g.add(bg);
+    scene.add(g);
+  }
+  game.preview = function (lk) {
+    if (prev) scene.remove(prev);
+    prev = G.actors.makeModel(game.playerLook(lk)); prev.position.copy(prevSpot); scene.add(prev);
+  };
+  game.editLook = function () {
+    game.mode = 'create'; $('hud').classList.add('hide');
+    G.ui.creator(function (lk) { G.S.look = lk; if (prev) { scene.remove(prev); prev = null; } $('create').classList.add('hide'); game.refreshLook(); game.mode = 'play'; $('hud').classList.remove('hide'); camInit = false; G.save(true); }, true);
+  };
+  game.openCreator = function (done) {
+    createDone = done; game.mode = 'create'; $('menu').classList.add('hide'); $('hud').classList.add('hide');
+    G.ui.creator(function (lk) { G.S.look = lk; if (prev) { scene.remove(prev); prev = null; } $('create').classList.add('hide'); var d = createDone; createDone = null; d && d(); });
   };
   game.equip = function (k) {
     if (G.S.weapons.indexOf(k) < 0) k = 'fist';
@@ -311,11 +336,15 @@
       if (I.horn) { G.audio.horn(v.type); I.horn = false; }
     } else {
       P.root.rotation.z = 0;
+      var GW = G.WEAP[G.S.equipped];
+      if (I.aimT) { I.aimT = false; if (GW && GW.gun) P.aiming = !P.aiming; }
+      if (!GW || !GW.gun) P.aiming = false;
       var fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
       var dx = fx * -mv.y + rx * mv.x, dz = fz * -mv.y + rz * mv.x, l = Math.sqrt(dx * dx + dz * dz);
+      if (P.aiming) P.yaw = camYaw;
       if (l > 0.15) {
-        var sp = (I.run ? 6.5 : 3.3) * Math.min(1, l);
-        P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
+        var sp = (P.aiming ? 2.2 : I.run ? 6.5 : 3.3) * Math.min(1, l);
+        if (!P.aiming) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
         P.move(dx / l * sp * dt, dz / l * sp * dt); P.speed = sp;
       } else P.speed = 0;
       if (I.atk) P.attack();
@@ -327,7 +356,9 @@
       P.root.position.y = P.y;
       if (G.time - (P.lastHurt || -99) > 6 && P.hp < 100) P.hp = Math.min(100, P.hp + dt * 1.5);
     }
-    I.atk = false; I.jump = false;
+    I.atk = false; I.jump = false; I.aimT = false;
+    if (v) P.aiming = false;
+    updateAim();
     P.animate(dt);
     // زرار التفاعل
     intT -= dt;
@@ -340,6 +371,23 @@
     if (I.int) { I.int = false; doInteract(intTarget); intT = 0; }
   }
 
+  // ---------- التنشين: الهدف اللي تحت علامة النيشان ----------
+  var aimV = new THREE.Vector3();
+  function updateAim() {
+    var P = G.player, on = !!P.aiming, W = G.WEAP[G.S.equipped];
+    $('cross').classList.toggle('hide', !on); $('bAim').classList.toggle('hide', !(W && W.gun) || !!G.veh.cur); $('bAim').classList.toggle('on', on);
+    game.aimTarget = null; if (!on) return;
+    var pp = P.root.position, best = null, bd = 1e9, asp = camera.aspect;
+    G.actors.list.forEach(function (t) {
+      if (t === P || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid' || !t.root.visible) return;
+      var q = t.root.position, d = G.dist2(q.x, q.z, pp.x, pp.z); if (d > W.range) return;
+      aimV.set(q.x, 1.25, q.z).project(camera); if (aimV.z > 1) return;
+      var sx = aimV.x * asp, sy = aimV.y, m = Math.sqrt(sx * sx + sy * sy) * 10 + d * 0.02;
+      if (Math.abs(sx) > 0.12 || Math.abs(aimV.y) > 0.3 || !G.actors.clearLine(pp.x, pp.z, q.x, q.z)) return;
+      if (m < bd) { bd = m; best = t; }
+    });
+    game.aimTarget = best; $('cross').classList.toggle('hit', !!best);
+  }
   // ---------- الكاميرا ----------
   var camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(), camInit = false;
   function updateCamera(dt) {
@@ -350,17 +398,21 @@
     var P = G.player, v = G.veh.cur, p = P.root.position;
     camDragT -= dt;
     if (v && camDragT <= 0 && Math.abs(v.speed) > 1) camYaw = G.angLerp(camYaw, v.speed >= 0 ? v.yaw : v.yaw, Math.min(1, dt * 3));
-    camDist = G.lerp(camDist, v ? (v.type === 'bus' ? 10 : 7.5) : 4.8, dt * 3);
-    camTgt.set(p.x, (v ? 1.6 : 1.5), p.z);
+    var aim = P.aiming && !v;
+    if (aim) camPitch = G.clamp(camPitch, 0.02, 0.4);
+    camDist = G.lerp(camDist, v ? (v.type === 'bus' ? 10 : 7.5) : aim ? 2.3 : 4.8, Math.min(1, dt * (aim ? 8 : 3)));
+    var sh = aim ? 0.6 : 0;
+    camTgt.set(p.x - Math.cos(camYaw) * sh, (v ? 1.6 : aim ? 1.62 : 1.5), p.z + Math.sin(camYaw) * sh);
     var d = camDist;
     // ماتدخلش الكاميرا جوه المباني
     for (var k = 0.6; k < camDist; k += 0.4) {
       var cx = p.x - Math.sin(camYaw) * Math.cos(camPitch) * k, cz = p.z - Math.cos(camYaw) * Math.cos(camPitch) * k;
       if (G.world.inside(cx, cz)) { d = Math.max(0.8, k - 0.4); break; }
     }
-    var want = new THREE.Vector3(p.x - Math.sin(camYaw) * Math.cos(camPitch) * d, 1.5 + Math.sin(camPitch) * d, p.z - Math.cos(camYaw) * Math.cos(camPitch) * d);
-    if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * 10));
-    camera.position.copy(camPos); camera.lookAt(camTgt);
+    var want = new THREE.Vector3(camTgt.x - Math.sin(camYaw) * Math.cos(camPitch) * d, camTgt.y + Math.sin(camPitch) * d, camTgt.z - Math.cos(camYaw) * Math.cos(camPitch) * d);
+    if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * (aim ? 18 : 10)));
+    camera.position.copy(camPos);
+    if (aim) camera.lookAt(camTgt.x + Math.sin(camYaw) * 12, camTgt.y + 0.2 - Math.sin(camPitch) * 6, camTgt.z + Math.cos(camYaw) * 12); else camera.lookAt(camTgt);
   }
 
   // ---------- المشهد الافتتاحي ----------
@@ -415,7 +467,8 @@
     if (fresh) { G.S = G.newState(); G.store.del('midan_save_v1'); } else G.load();
     resetWorld();
     $('menu').classList.add('hide');
-    if (!G.S.introDone) startIntro();
+    if (fresh) { game.openCreator(function () { if (G.player) game.refreshLook(); startIntro(); }); }
+    else if (!G.S.introDone) startIntro();
     else { game.mode = 'play'; $('hud').classList.remove('hide'); G.ui.big('ميدان نجيّة', 1500); camInit = false; camYaw = G.player.yaw; }
     fpsT = 0; fpsN = 0; fpsChecked = false;
   }
@@ -452,7 +505,12 @@
     var dt = Math.min(clock.getDelta(), 0.05);
     G.time += dt;
     var paused = G.ui.open || game.mode === 'fade';
-    if (game.mode === 'menu' || game.mode === 'load') {
+    if (game.mode === 'create') {
+      menuA += dt * 0.6; if (prev) { prev.rotation.y = Math.sin(menuA) * 0.9; G.actors.pose(prev, { speed: 0, atk: -1, dead: 0, seat: null }, dt); }
+      var wide = window.innerWidth > window.innerHeight;
+      camera.position.set(prevSpot.x + (wide ? 0.7 : 0), 1.3, prevSpot.z + 2.5); camera.lookAt(prevSpot.x + (wide ? 0.7 : 0), 1.05, prevSpot.z);
+      G.world.setTime(12, scene, prevSpot);
+    } else if (game.mode === 'menu' || game.mode === 'load') {
       menuA += dt * 0.08;
       camera.position.set(Math.sin(menuA) * 26, 24, Math.cos(menuA) * 26); camera.lookAt(0, 3, 0);
       G.world.setTime(16.3, scene, { x: 0, z: 0 });
@@ -489,7 +547,7 @@
     initGL();
     G.world.setupLights(scene);
     G.world.build(scene);
-    buildPrison();
+    buildPrison(); buildPreviewSet();
     G.story.spawnNpcs();
     G.setupInput(); G.ui.bind();
     game.applyQuality();
