@@ -124,6 +124,8 @@
     acts = handlers || {}; var m = $('modal'), p = $('modalP'), fresh = m.classList.contains('hide') || m.classList.contains('closing');
     clearTimeout(closeT); m.classList.remove('closing');
     p.classList.remove('phone', 'app'); p.innerHTML = html; m.classList.remove('hide');
+    // زرار رجوع واضح فوق في كل قايمة (الموبايل ليه زراره)
+    if (html.indexOf('ph-bar') < 0) p.insertAdjacentHTML('afterbegin', '<button class="pnl-back alt" data-a="__back">رجوع</button>');
     if (fresh && !U.open) { p.classList.remove('opening'); void p.offsetWidth; p.classList.add('opening'); clearTimeout(openT); openT = setTimeout(function () { p.classList.remove('opening'); }, 600); }
     U.open = true;
   };
@@ -137,6 +139,7 @@
     var a = b.getAttribute('data-a'), arg = b.getAttribute('data-i');
     G.audio.click();
     if (a === 'close') return U.close();
+    if (a === '__back') { if (acts.done) return acts.done(); return U.close(); }
     if (acts[a]) acts[a](arg, b);
   });
   var CLOSE = '<button class="close alt" data-a="close">رجوع</button>';
@@ -290,7 +293,7 @@
     U.modal(h + CLOSE, { out: function (i) { U.close(); G.game.takeOut(+i); } });
   };
   U.pause = function () {
-    U.modal('<h2>استراحة</h2><div class="col" style="margin:auto">' +
+    U.modal('<h2>استراحة</h2><div class="pgrid">' +
       '<button data-a="resume">كمّل اللعب</button><button class="alt" data-a="save">احفظ اللعبة</button>' +
       '<button class="alt" data-a="look">غيّر شكلك</button><button class="alt" data-a="net">أونلاين</button><button class="alt" data-a="set">الإعدادات</button><button class="red" data-a="menu">القائمة الرئيسية</button></div>', {
       resume: U.close, save: function () { G.save(); },

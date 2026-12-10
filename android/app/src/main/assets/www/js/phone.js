@@ -41,7 +41,7 @@
   function screen(title, body, back) {
     var wasPhone = $('modalP').classList.contains('phone');
     G.ui.modal('<div class="ph-bar"><span>' + clock() + '</span><span class="ph-isl"></span><span class="ph-sig"><i></i><i></i><i></i><b></b></span></div>' +
-      (back ? '<div class="ph-top"><button class="ph-back" data-a="home" aria-label="رجوع">‹</button><b>' + E(title) + '</b><span></span></div>' : '') +
+      '<div class="ph-top"><b>' + E(title) + '</b><button class="ph-back" data-a="' + (back ? 'home' : 'close') + '">رجوع</button></div>' +
       '<div class="ph-body' + (back ? '' : ' home') + '">' + body + '</div><button class="ph-home" data-a="close" aria-label="اقفل"></button>', Ph.acts);
     $('modalP').classList.add('phone'); $('modalP').classList.toggle('app', !!back);
     if (wasPhone) { var b = $('modalP').querySelector('.ph-body'); b.classList.add('slide'); }
