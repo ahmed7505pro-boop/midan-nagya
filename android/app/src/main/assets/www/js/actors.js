@@ -329,7 +329,7 @@
   Actor.prototype.ko = function () { return this.state === 'dead'; };
   Actor.prototype.dead = function () { return this.state === 'dead'; };
   Actor.prototype.face = function (x, z, t) { this.yaw = G.angLerp(this.yaw, Math.atan2(x - this.root.position.x, z - this.root.position.z), t || 1); };
-  Actor.prototype.move = function (dx, dz) { var p = this.root.position, r = G.world.collide(p.x + dx, p.z + dz, this.r); p.x = r.x; p.z = r.z; return r.hit; };
+  Actor.prototype.move = function (dx, dz) { var p = this.root.position, r = G.world.collide(p.x + dx, p.z + dz, this.r); p.x = r.x; p.z = r.z; if (this !== G.player) p.y = G.world.groundAt(p.x, p.z); return r.hit; };
   Actor.prototype.setModel = function (look) {
     var old = this.model; this.look = look;
     var m = A.makeModel(look); m.position.copy(old.position); m.rotation.y = old.rotation.y;

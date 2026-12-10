@@ -189,7 +189,7 @@
       var r = N.remotes[id], t = r.tgt; if (!t) return;
       var k = Math.min(1, dt * 10);
       r.cur.x = G.lerp(r.cur.x, t.x, k); r.cur.z = G.lerp(r.cur.z, t.z, k);
-      r.root.position.set(r.cur.x, 0, r.cur.z);
+      r.root.position.set(r.cur.x, G.world.groundAt(r.cur.x, r.cur.z), r.cur.z);
       if (t.v) {
         var se = G.VTYPES[t.v].seat;
         r.root.rotation.y = G.angLerp(r.root.rotation.y, t.vr, k); r.m.position.set(se.x, 0, se.z);

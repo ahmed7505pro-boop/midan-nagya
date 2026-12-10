@@ -165,6 +165,7 @@
     }
     if (hit && Math.abs(this.speed) > 3) { if (this === Vh.cur && Math.abs(this.speed) > 9) G.audio.hit(); this.speed *= -0.25; }
     p.x = cx; p.z = cz; this.root.rotation.y = this.yaw;
+    var gy = G.world.groundAt(cx, cz); p.y = gy > p.y ? G.lerp(p.y, gy, Math.min(1, dt * 14)) : Math.max(gy, p.y - dt * 4);
     var lean = T.ride && this.type !== 'tuktuk' ? -this.steer * sf * 0.35 : 0;
     this.root.rotation.z = G.lerp(this.root.rotation.z, lean, dt * 6);
     if (Math.abs(this.speed) > 4) {

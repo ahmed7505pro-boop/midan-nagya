@@ -35,7 +35,7 @@
     var c = G.S.career, a = [['msgs', 'رسايل', '#2f8f5e', 'رسايل'], ['uber', 'أوبر', '#111', 'أوبر'], ['me', 'حسابي', '#3d6fb6', 'أنا']];
     if (c === 'groom') a.push(['jobs', 'شغلانات', '#e9b20e', 'شغل']);
     if (c === 'dealer') { a.push(['drug', 'البضاعة', '#7a2d5a', 'بضاعة']); a.push(['guard', 'الحراسة', '#444', 'حماية']); }
-    if (c === 'groom' || c === 'sarsagy') a.push(['houses', 'بيوت فاضية', '#c8442e', 'بيوت']);
+    a.push(['houses', 'بيوت فاضية', '#c8442e', 'بيوت']);
     return a;
   }
   Ph.open = function () {
@@ -76,7 +76,7 @@
     },
     drug: function () { drugScreen(); },
     buyStock: function (n) {
-      n = +n; var price = n >= 50 ? 2300 : 500;
+      n = +n; var price = n * 10;
       if (G.S.money < price) { G.ui.toast('معاكش فلوس كفاية'); return; }
       G.S.money -= price; G.S.stock = (G.S.stock || 0) + n; G.audio.coin(); drugScreen();
     },
@@ -142,6 +142,7 @@
   }
   function updateOrders(dt) {
     if (G.S.career !== 'dealer' || G.game.mode !== 'play') return;
+    if (!G.S.hagMsg) { G.S.hagMsg = 1; Ph.msg('عم شوقي', 'سمعت إنك بتسرق بيوت كمان.. هات المسروقات عندي في المخزن، ولو معاك ٥ وحدات بضاعة ادّيهوملي وأنا أديك سعر أعلى.'); }
     orderT -= dt;
     if (orderT <= 0) { orderT = 80; if (Ph.orders.length < 3) { var o = newOrder(); Ph.orders.push(o); Ph.msg('البضاعة', o.n + ' عايز ' + o.q + ' وحدة بـ' + o.p + ' ج للوحدة.'); } }
     if (active) {
@@ -157,8 +158,9 @@
   }
   function drugScreen() {
     var h = '<div class="row"><div class="info">البضاعة اللي معاك<small>' + G.num(G.S.stock || 0) + ' وحدة</small></div></div>' +
-      '<div class="row"><div class="info">اشتري ١٠ وحدات<small>٥٠ ج للوحدة</small></div><button data-a="buyStock" data-i="10">٥٠٠ ج</button></div>' +
-      '<div class="row"><div class="info">اشتري ٥٠ وحدة<small>٤٦ ج للوحدة</small></div><button data-a="buyStock" data-i="50">٢٬٣٠٠ ج</button></div><h3>الطلبات</h3>';
+      '<div class="row"><div class="info">اشتري ١٠ وحدات<small>١٠ ج للوحدة</small></div><button data-a="buyStock" data-i="10">١٠٠ ج</button></div>' +
+      '<div class="row"><div class="info">اشتري ٥٠ وحدة<small>١٠ ج للوحدة</small></div><button data-a="buyStock" data-i="50">٥٠٠ ج</button></div>' +
+      '<div class="row"><div class="info">اشتري ١٠٠ وحدة<small>١٠ ج للوحدة</small></div><button data-a="buyStock" data-i="100">١٬٠٠٠ ج</button></div><h3>الطلبات</h3>';
     if (active) h += '<div class="row"><div class="info">شغال على طلب ' + E(active.n) + '<small>' + G.num(active.q) + ' وحدة — العلامة البنفسجي على الخريطة</small></div><button class="red" data-a="dropOrder">الغي</button></div>';
     else if (!Ph.orders.length) h += '<p>مفيش طلبات دلوقتي.. استنى شوية.</p>';
     else Ph.orders.forEach(function (o, i) { var ok = (G.S.stock || 0) >= o.q; h += '<div class="row"><div class="info">' + E(o.n) + '<small>' + G.num(o.q) + ' وحدة × ' + G.num(o.p) + ' = ' + G.num(o.q * o.p) + ' ج' + (ok ? '' : ' — معاكش كفاية') + '</small></div><button data-a="takeOrder" data-i="' + i + '"' + (ok ? '' : ' disabled') + '>وصّلها</button></div>'; });

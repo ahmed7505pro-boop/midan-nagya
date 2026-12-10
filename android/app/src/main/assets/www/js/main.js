@@ -222,7 +222,7 @@
   function findInteract() {
     var P = G.player, pp = P.root.position;
     if (G.veh.cur) return { k: 'exit', label: 'انزل' };
-    var canRob = G.S.career !== 'dealer';
+    var canRob = true;
     var uc = G.phone.rideCar(); if (uc && G.dist2(pp.x, pp.z, uc.root.position.x, uc.root.position.z) < 4) return { k: 'uber', label: 'اركب' };
     if (!rob && canRob) for (var hi2 = 0; hi2 < G.world.houses.length; hi2++) { var hh = G.world.houses[hi2]; if (G.dist2(pp.x, pp.z, hh.x, hh.z) < 1.6) return G.S.robbed[hh.id] === G.S.days ? { k: 'locked', label: 'اتسرق' } : { k: 'house', h: hh, label: 'اكسر' }; }
     var best = null, bd = 2.8;
@@ -244,7 +244,7 @@
       var hs = G.world.houses[hi]; if (G.dist2(pp.x, pp.z, hs.x, hs.z) < 2.2) return G.S.robbed[hs.id] === G.S.days ? { k: 'locked', label: 'اتسرق' } : { k: 'house', h: hs, label: 'اكسر' };
     }
     var hb = G.world.places.homeBed; if (hb && G.dist2(pp.x, pp.z, hb.x, hb.z) < 2.6) return { k: 'bed', label: 'نام' };
-    if (canRob) {
+    if (G.S.career !== 'dealer') {
       var mv = null, md = 2.3;
       G.actors.list.forEach(function (a) { if (a.kind === 'resident' && !a.dead() && !a.mugged && !(a.heldT > 0)) { var d2 = G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z); if (d2 < md) { md = d2; mv = a; } } });
       if (mv) return { k: 'mug', a: mv, label: 'ثبّته' };
@@ -285,10 +285,12 @@
     setTimeout(function () {
       var W = G.world, day = G.S.time > 7 && G.S.time < 19;
       rob = { h: h, t: day ? 40 : 55, alarm: day ? 0.55 : 0.2, loot: [], got: 0 };
-      W.lootSpots.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 3 + Math.floor(Math.random() * 2)).forEach(function (sp) {
-        var m = new THREE.Mesh(new THREE.BoxGeometry(sp.s[0], sp.s[1], sp.s[2]), new THREE.MeshLambertMaterial({ color: sp.c, emissive: 0x222211 }));
-        m.position.set(sp.p.x, sp.y, sp.p.z); scene.add(m);
-        rob.loot.push({ n: sp.n, v: sp.v || Math.round(G.rand(150, 400)), x: sp.p.x, z: sp.p.z, m: m });
+      W.lootSpots.slice().sort(function () { return Math.random() - 0.5; }).slice(0, 4 + Math.floor(Math.random() * 3)).forEach(function (sp) {
+        var o = G.pick(sp.pool);
+        if (Math.random() < 0.06) o = { n: 'كيس دهب', c: '#ffd34d', s: [0.3, 0.25, 0.3], v: [1500, 2500] }; // نادر
+        var m = new THREE.Mesh(new THREE.BoxGeometry(o.s[0], o.s[1], o.s[2]), new THREE.MeshLambertMaterial({ color: o.c, emissive: 0x222211 }));
+        m.position.set(sp.p.x, sp.top + o.s[1] / 2 + 0.01, sp.p.z); scene.add(m);
+        rob.loot.push({ n: o.n, v: Math.round(G.rand(o.v[0], o.v[1]) / 5) * 5, x: sp.p.x, z: sp.p.z, m: m });
       });
       var P = G.player; P.root.position.set(W.inside_entry.x, 0, W.inside_entry.z); P.yaw = Math.PI; camYaw = Math.PI; camInit = false;
       G.ui.fade(false); game.mode = 'play'; G.audio.ambient(false);
@@ -348,7 +350,7 @@
     if (v) {
       v.physics(dt, -mv.y, mv.x);
       var p = v.root.position, se = v.T.seat, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
-      P.root.position.set(p.x + se.x * c + se.z * s, 0, p.z - se.x * s + se.z * c); P.yaw = v.yaw;
+      P.root.position.set(p.x + se.x * c + se.z * s, p.y, p.z - se.x * s + se.z * c); P.yaw = v.yaw;
       P.root.rotation.z = v.root.rotation.z;
       G.audio.engine(true, Math.abs(v.speed) / v.T.max, v.type);
       if (I.horn) { G.audio.horn(v.type); I.horn = false; }
@@ -369,8 +371,10 @@
       if (I.horn) { I.horn = false; }
       // النط
       P.y = P.y || 0; P.vy = P.vy || 0;
-      if (I.jump && P.y <= 0.001) { P.vy = 5.6; G.audio.swing(); }
-      if (P.y > 0 || P.vy > 0) { P.vy -= 16 * dt; P.y = Math.max(0, P.y + P.vy * dt); if (P.y === 0) P.vy = 0; }
+      var gy = G.world.groundAt(P.root.position.x, P.root.position.z);
+      if (P.y < gy) { P.y = gy; P.vy = Math.max(0, P.vy); }
+      if (I.jump && P.y <= gy + 0.001) { P.vy = 5.6; G.audio.swing(); }
+      if (P.y > gy || P.vy > 0) { P.vy -= 16 * dt; P.y = Math.max(gy, P.y + P.vy * dt); if (P.y === gy) P.vy = 0; }
       P.root.position.y = P.y;
       if (G.time - (P.lastHurt || -99) > 6 && P.hp < 100) P.hp = Math.min(100, P.hp + dt * 1.5);
     }

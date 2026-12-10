@@ -188,6 +188,8 @@
     var h = '<h2>' + E(title || 'مخزن سري') + '</h2><p>بيع وشرا من غير أسئلة. معاك ' + G.num(G.S.money) + ' ج</p>';
     var st = G.S.stolen || [], sv = st.reduce(function (t, x) { return t + x.v; }, 0);
     if (sv) h += '<div class="row"><div class="info">بيع المسروقات<small>' + E(st.map(function (x) { return x.n; }).join('، ')) + '</small></div><button data-a="sell">' + G.num(sv) + ' ج</button></div>';
+    var canHaggle = sv && G.S.career === 'dealer' && title === 'مخزن عم شوقي';
+    if (canHaggle) h += '<div class="row"><div class="info">فاصل عم شوقي<small>' + ((G.S.stock || 0) >= 5 ? 'هتدّيله ٥ وحدات بضاعة على البيعة وتاخد سعر أعلى' : 'محتاج ٥ وحدات بضاعة معاك عشان تفاصل') + '</small></div><button data-a="haggle"' + ((G.S.stock || 0) < 5 ? ' disabled' : '') + '>فاصل</button></div>';
     Object.keys(G.WEAP).forEach(function (k) {
       if (k === 'fist') return; var W = G.WEAP[k], has = G.S.weapons.indexOf(k) >= 0;
       h += '<div class="row"><div class="info">' + E(W.name) + '<small>' + (W.gun ? 'سلاح نار — مداه ' + G.num(W.range) + ' متر' : 'قوة الضربة ' + G.num(W.dmg)) + (has ? ' — معاك' : '') + '</small></div>' +
@@ -197,6 +199,12 @@
     U.modal(h + CLOSE, {
       buy: function (k) { var W = G.WEAP[k]; if (G.S.money < W.price) return; G.S.money -= W.price; G.S.weapons.push(k); if (W.gun) { G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; } G.game.equip(k); G.audio.coin(); U.toast('خدت ' + W.name + ' وبقت في إيدك'); U.secret(title); },
       ammo: function (k) { var W = G.WEAP[k]; if (G.S.money < W.ammoPrice) return; G.S.money -= W.ammoPrice; G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; G.audio.coin(); U.secret(title); },
+      haggle: function () {
+        if ((G.S.stock || 0) < 5) return;
+        var v = (G.S.stolen || []).reduce(function (t, x) { return t + x.v; }, 0), k = G.rand(1.45, 1.9), got = Math.round(v * k / 5) * 5;
+        G.S.stock -= 5; G.S.money += got; G.S.stolen = []; G.S.soldLoot = (G.S.soldLoot || 0) + 1; G.audio.coin();
+        U.toast('عم شوقي: «ماشي يا عم، علشان خاطر البضاعة» — خدت ' + G.num(got) + ' ج بدل ' + G.num(v)); G.save(true); U.secret(title);
+      },
       sell: function () { var v = (G.S.stolen || []).reduce(function (t, x) { return t + x.v; }, 0); G.S.money += v; G.S.stolen = []; G.S.soldLoot = (G.S.soldLoot || 0) + 1; G.audio.coin(); U.toast('بعت المسروقات بـ' + G.num(v) + ' ج'); G.save(true); U.secret(title); },
       eq: function (k) { G.game.equip(k); U.toast('مسكت ' + G.WEAP[k].name); U.secret(title); }
     });
@@ -326,7 +334,7 @@
   // ---------- اختيار المهنة ----------
   U.CAREERS = {
     groom: { n: 'عريس جنة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. وتقدر تسرق البيوت وتثبّت الناس في الشارع.', c: '#2f8f5e' },
-    dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٣ بودي جارد. عيبها: مش هتقدر تشيل غير مطوة، ومبتسرقش بيوت ولا تثبّت حد.', c: '#7a2d5a' },
+    dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٣ بودي جارد. وتقدر تسرق بيوت، ولو معاك بضاعة تفاصل عم شوقي في المسروقات. عيبها: مش هتقدر تشيل غير مطوة، ومبتثبّتش حد في الشارع.', c: '#7a2d5a' },
     sarsagy: { n: 'سرسجي', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه.', c: '#c8442e' }
   };
   U.career = function (done) {
