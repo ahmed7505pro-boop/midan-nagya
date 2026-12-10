@@ -338,7 +338,7 @@
     G.audio.engine(false); showMenu();
   };
   function begin(fresh) {
-    G.audio.init();
+    G.audio.init(); G.audio.ambient(true);
     if (fresh) { G.S = G.newState(); G.store.del('midan_save_v1'); } else G.load();
     resetWorld();
     $('menu').classList.add('hide');
@@ -349,7 +349,7 @@
   function resetWorld() {
     G.story.cleanupAll(); G.story.active = null;
     if (G.player) G.player.remove();
-    G.actors.list.slice().forEach(function (a) { if (a.kind !== 'friend') a.remove(); });
+    G.actors.list.slice().forEach(function (a) { if (a.kind !== 'friend' && a.kind !== 'sitter' && a.kind !== 'kid') a.remove(); });
     G.veh.list.slice().forEach(function (v) { v.remove(); }); G.veh.policeCars = []; G.veh.cur = null; ownedVeh = null; game.ownedOut = -1;
     makePlayer(); spawnParked(); spawnPatrol(); populate();
     G.S.wantedLv = 0; G.audio.siren(false);
@@ -373,7 +373,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden && game.mode === 'play') { G.save(true); if (!G.ui.open) G.ui.pause(); } });
 
   // ---------- الحلقة ----------
-  var fpsT = 0, fpsN = 0, fpsChecked = false, menuA = 0, hudT = 0;
+  var fpsT = 0, fpsN = 0, fpsChecked = false, menuA = 0, hudT = 0, hornT = 5;
   function loop() {
     requestAnimationFrame(loop);
     var dt = Math.min(clock.getDelta(), 0.05);
@@ -389,7 +389,8 @@
     } else {
       if (!paused) {
         G.S.time = (G.S.time + dt * 24 / 600) % 24;
-        updatePlayer(dt); G.actors.update(dt); G.veh.update(dt); G.story.update(dt); policeUpdate(dt);
+        updatePlayer(dt); G.actors.update(dt); G.actors.updateBalls(dt); G.actors.updateAnimals(dt); G.veh.update(dt); G.story.update(dt); policeUpdate(dt);
+        hornT -= dt; if (hornT <= 0) { hornT = G.rand(4, 10); G.audio.farHorn(); }
         G.actors.updateFx(dt);
       } else if (G.veh.cur) G.audio.engine(true, 0, G.veh.cur.type);
       updateCamera(paused ? 0 : dt);

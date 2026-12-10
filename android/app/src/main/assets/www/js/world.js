@@ -293,7 +293,7 @@
       var nreb = 2 + Math.floor(Math.random() * 4);
       for (var k = 0; k < nreb; k++) { var rp = L(G.rand(-w / 2 + .4, w / 2 - .4), G.rand(-d / 2 + .4, d / 2 - .4)); add(CYL6, '#5a3c2c', rp[0], top + 0.8, rp[1], 0, 0.08, 1.5, 0.08); }
       if (Math.random() < 0.6) { var tp = L(G.rand(-w / 2 + 1, w / 2 - 1), G.rand(-d / 2 + 1, d / 2 - 1)); add(CYL, '#202226', tp[0], top + 0.75, tp[1], 0, 1.1, 1.3, 1.1); add(HEMI, '#202226', tp[0], top + 1.4, tp[1], 0, 1.1, 0.4, 1.1); }
-      if (Math.random() < 0.45) { var dp = L(G.rand(-w / 2 + 1, w / 2 - 1), G.rand(-d / 2 + 1, d / 2 - 1)); add(HEMI, '#e8e8e8', dp[0], top + 0.9, dp[1], ry, 0.9, 0.3, 0.9, -1.2); }
+      if (Math.random() < 0.45) { var dp = L(G.rand(-w / 2 + 1, w / 2 - 1), G.rand(-d / 2 + 1, d / 2 - 1)); add(CYL6, '#777', dp[0], top + 0.45, dp[1], 0, 0.06, 0.9, 0.06); add(CYL, '#e8e8e8', dp[0], top + 0.95, dp[1], ry, 0.8, 0.08, 0.8, -1.1); }
     }
   }
   W.building = building;
@@ -339,7 +339,7 @@
     f.add(BOX, col, 0, h - 0.35, -0.15, 0, Wd, 0.7, 0.3);
     f.add(CYL, col, -Wd / 2 + 0.35, h / 2, -0.15, 0, 0.5, h, 0.5); f.add(CYL, col, Wd / 2 - 0.35, h / 2, -0.15, 0, 0.5, h, 0.5);
     // تندة مدورة
-    if (o.awn) f.add(HCYL, o.awn, 0, h - 0.25, 0.7, 0, 1.6, Wd - 0.2, 1.0, 0, Math.PI / 2);
+    if (o.awn) { f.add(BOX, o.awn, 0, h - 0.45, 0.8, 0, Wd - 0.2, 0.06, 1.7, 0.32); for (var st = -Wd / 2 + 0.6; st < Wd / 2 - 0.3; st += 1.2) f.add(BOX, '#f2f0ea', st, h - 0.44, 0.8, 0, 0.5, 0.065, 1.72, 0.32); }
     if (o.sign) f.sign(o.sign, 0, h + 0.95, 0.12, Math.min(Wd - 1, 9), o.signBg, o.signFg);
     if (o.floors) f.bld(0, -D / 2, Wd + 0.3, D + 0.3, o.floors, o.bcol || G.pick(WALLS), { y0: h + 0.3, noCol: true });
     var info = { front: f.P(0, 2.2), yaw: f.yaw };
@@ -353,7 +353,7 @@
   }
   W.shop = shop;
 
-  W.places = {}; W.reserved = [];
+  W.places = {}; W.reserved = []; W.outSeats = [];
   function reserveF(f, lx0, lx1, lz0, lz1) { var p = f.P((lx0 + lx1) / 2, (lz0 + lz1) / 2); W.reserved.push({ x: p.x, z: p.z, hw: Math.abs(lx1 - lx0) / 2 + 0.5, hd: Math.abs(lz1 - lz0) / 2 + 0.5, c: Math.cos(f.yaw), s: Math.sin(f.yaw) }); }
   function inReserved(x, z) {
     for (var i = 0; i < W.reserved.length; i++) { var o = W.reserved[i], dx = x - o.x, dz = z - o.z, lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c; if (Math.abs(lx) < o.hw && Math.abs(lz) < o.hd) return true; }
@@ -376,7 +376,7 @@
     f = new Frame({ x: 15, z: -15, ry: -Math.PI / 4 }); W.places.naseya = { x: 13, z: -13, name: 'الناصية' };
     reserveF(f, -6, 6, -9, 1);
     f.add(BOX, '#ffcc29', 0, 1.25, -4, 0, 3.2, 2.5, 3); f.box(-1.6, 1.6, -5.5, -2.5);
-    f.add(HCYL, '#c8442e', 0, 2.6, -4, 0, 3.8, 3.6, 0.8, 0, Math.PI / 2);
+    f.add(BOX, '#c8442e', 0, 2.6, -3.7, 0, 3.8, 0.1, 3.8, 0.12);
     f.sign('كشك الحاج', 0, 2.05, -2.45, 2.8, '#c8442e', '#fff');
     for (i = 0; i < 6; i++) f.add(BOX, G.pick(['#e94d3b', '#3d6fb6', '#e9c46a', '#2f8f5e']), -1.2 + i * 0.48, 1.85, -2.42, 0, 0.36, 0.5, 0.05);
     f.add(BOX, '#d8d8d8', 1.1, 0.7, -2.35, 0, 0.8, 1.4, 0.2);
@@ -450,13 +450,18 @@
     // ---- المحطة اللي البطل بينزل فيها ----
     f = fr('n1', 0.35, 1, 1.5); reserveF(f, -3, 3, -3, 1);
     f.add(CYL6, '#3b3b40', 2, 1.4, -1, 0, 0.12, 2.8, 0.12); f.add(BOX, '#2f5fa7', 2, 2.9, -1, 0, 1.2, 0.6, 0.08);
-    f.add(HCYL, '#9aa0a6', 0, 2.5, -1.2, 0, 2.2, 4, 0.5, 0, Math.PI / 2); f.add(BOX, '#7b4b2a', 0, 0.45, -1.6, 0, 3, 0.1, 0.5);
+    f.add(BOX, '#9aa0a6', 0, 2.55, -1.2, 0, 4, 0.08, 2, 0.1); f.add(BOX, '#7b4b2a', 0, 0.45, -1.6, 0, 3, 0.1, 0.5);
     var st = W.onRoad('n1', 0.35, 1, -3);
     W.places.stop = { x: st.x, z: st.z, name: 'المحطة', yaw: Math.atan2(st.tx, st.tz) };
     // ---- أماكن الحارات (للبضاعة والجولات) ----
     W.alleySpots = ['h3', 'h7', 'h11', 'h15', 'h18', 'h19', 'h20', 'h21', 'h1', 'h9', 'h13', 'h16'].map(function (n, j) {
       var p = W.onRoad(n, j % 2 ? 0.85 : 0.6, 0, 0); return { x: p.x, z: p.z, road: n };
     });
+    // عربيات باعة على الأرصفة
+    W.vendors = [['e1', 0.3, 1, 'بطاطا'], ['w2', 0.75, -1, 'فاكهة'], ['s2', 0.25, -1, 'ترمس'], ['a3', 0.45, 1, 'عرقسوس'], ['k7', 0.6, -1, 'فول'], ['n2', 0.4, 1, 'فاكهة']].map(function (v) {
+      var fr2 = new Frame(W.onRoad(v[0], v[1], v[2], 1.2)); cart(fr2, v[3]); var kp = fr2.P(0.9, -0.6); return { x: kp.x, z: kp.z, yaw: fr2.yaw, kind: v[3] };
+    });
+    W.kidSpots = [W.places.tuktuk ? W.places.tuktuk.f.P(4, -12) : { x: 0, z: 40 }, W.alleySpots[6], W.alleySpots[1]].map(function (q) { return { x: q.x, z: q.z }; });
     W.places.sona = (function () { var p = W.onRoad('h5', 0.7, 1, 0.2); return { x: p.x, z: p.z, yaw: p.ry, name: 'سونة' }; })();
   }
 
@@ -578,8 +583,17 @@
   function stall(f) {
     f.add(BOX, '#8a5a33', 0, 0.45, -1.2, 0, 2.4, 0.9, 1.2); f.box(-1.2, 1.2, -1.8, -0.6, 'prop');
     for (var i = 0; i < 8; i++) f.add(SPH, G.pick(['#e94d3b', '#f08c2e', '#9acd32', '#ffd23a', '#7a2d5a']), -0.9 + (i % 4) * 0.6, 1, -1.4 + Math.floor(i / 4) * 0.4, 0, 0.32, 0.28, 0.32);
-    f.add(HCYL, G.pick(['#c8442e', '#2f5fa7', '#2f8f5e']), 0, 2.3, -1.2, 0, 1.6, 2.8, 1, 0, Math.PI / 2);
+    f.add(BOX, G.pick(['#c8442e', '#2f5fa7', '#2f8f5e']), 0, 2.35, -1.2, 0, 2.9, 0.06, 1.8, 0.15);
     f.add(CYL6, '#555', -1.2, 1.15, -0.65, 0, 0.05, 2.3, 0.05); f.add(CYL6, '#555', 1.2, 1.15, -0.65, 0, 0.05, 2.3, 0.05);
+  }
+  function cart(f, kind) {
+    f.add(BOX, '#7b4b2a', 0, 0.75, -0.6, 0, 1.8, 0.1, 0.9); f.add(BOX, '#b9603f', 0, 0.55, -0.6, 0, 1.7, 0.35, 0.85);
+    [-0.7, 0.7].forEach(function (x) { f.add(CYL, '#333', x, 0.3, -0.15, 0, 0.55, 0.06, 0.55, 0, Math.PI / 2); });
+    if (kind === 'بطاطا') { f.add(CYL, '#333', -0.3, 1.05, -0.6, 0, 0.6, 0.5, 0.6); f.add(CYL6, '#333', -0.3, 1.7, -0.6, 0, 0.1, 0.9, 0.1); for (var i = 0; i < 4; i++) f.add(SPH, '#7a4a28', 0.4 + (i % 2) * 0.25, 0.86, -0.7 + Math.floor(i / 2) * 0.25, 0, 0.3, 0.16, 0.16); }
+    else if (kind === 'فاكهة') { for (var j = 0; j < 9; j++) f.add(SPH, G.pick(['#e94d3b', '#f08c2e', '#9acd32', '#ffd23a']), -0.6 + (j % 3) * 0.45, 0.9, -0.85 + Math.floor(j / 3) * 0.25, 0, 0.26, 0.24, 0.26); f.add(BOX, '#2f8f5e', 0, 1.9, -0.6, 0, 2, 0.05, 1.2, 0.1); f.add(CYL6, '#555', -0.9, 1.35, -0.6, 0, 0.04, 1.1, 0.04); f.add(CYL6, '#555', 0.9, 1.35, -0.6, 0, 0.04, 1.1, 0.04); }
+    else if (kind === 'عرقسوس') { f.add(CYL, '#c9a06a', 0, 1.1, -0.6, 0, 0.5, 0.6, 0.5); f.add(CYL6, '#ddd', 0, 1.45, -0.6, 0, 0.1, 0.2, 0.1); }
+    else { f.add(CYL, '#9a9a9a', -0.2, 1.05, -0.6, 0, 0.6, 0.5, 0.6); f.add(HEMI, '#b0b0b0', -0.2, 1.3, -0.6, 0, 0.6, 0.25, 0.6); for (var k = 0; k < 4; k++) f.add(CYL6, '#d9b77e', 0.5, 0.85 + k * 0.05, -0.6, 0, 0.35, 0.04, 0.35); }
+    f.box(-0.95, 0.95, -1.1, -0.1, 'prop');
   }
   function secretShop(road, name) {
     var r = W.roadByName[road], p = W.onRoad(road, 1, 0, 0), e = r.smp[r.smp.length - 1];
@@ -656,7 +670,7 @@
               var fl = alley ? 2 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 4);
               building(cx, cz, ry, w, d, fl, G.pick(WALLS));
               // دكان صغير في الدور الأرضي أحيانًا
-              if (!row && !alley && Math.random() < 0.3) { var sh = new Frame({ x: cx - nx * (d / 2 + 0.01), z: cz - nz * (d / 2 + 0.01), ry: ry }); sh.add(BOX, '#555', 0, 1.3, 0.02, 0, Math.min(3, w - 1), 2.4, 0.05); sh.add(HCYL, G.pick(['#c8442e', '#2f5fa7', '#2f8f5e', '#ffcc29']), 0, 2.9, 0.6, 0, 1.2, Math.min(3.4, w - 0.6), 0.8, 0, Math.PI / 2); }
+              if (!row && !alley && Math.random() < 0.3) { var sh = new Frame({ x: cx - nx * (d / 2 + 0.01), z: cz - nz * (d / 2 + 0.01), ry: ry }); sh.add(BOX, '#555', 0, 1.3, 0.02, 0, Math.min(3, w - 1), 2.4, 0.05); sh.add(BOX, G.pick(['#c8442e', '#2f5fa7', '#2f8f5e', '#ffcc29']), 0, 2.85, 0.6, 0, Math.min(3.4, w - 0.6), 0.06, 1.2, 0.3); W.outSeats.push({ f: sh, w: w }); }
             }
             s += w + G.rand(0.2, 1.6);
           }
@@ -664,15 +678,33 @@
       }
     });
   }
+  function outdoorSeats() {
+    W.outSeats.forEach(function (o) {
+      if (Math.random() < 0.45) return;
+      var x = G.rand(-o.w / 2 + 0.8, o.w / 2 - 0.8); chairW(o.f, x, 1.0, 0);
+    });
+  }
+  function chairW(f, x, z, ry) {
+    f.add(BOX, '#e9eef0', x, 0.42, z, ry, 0.42, 0.05, 0.42);
+    [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]].forEach(function (q) { f.add(CYL6, '#e9eef0', x + q[0], 0.21, z + q[1], 0, 0.035, 0.42, 0.035); });
+    f.add(BOX, '#e9eef0', x, 0.68, z - 0.2, ry, 0.42, 0.45, 0.04);
+    var sp = f.P(x, z); W.seats.push({ x: sp.x, z: sp.z, yaw: f.yaw + ry, tag: 'out' });
+  }
   function streetLife() {
     var lamps = [];
     W.roads.forEach(function (r) {
       if (r.type === 'alley') {
         // سلك نور فوق الحارة وزبالة على الجنب
-        for (var j = 8; j < r.smp.length - 4; j += 9) { var a = r.smp[j]; lamps.push([a.x + a.tz * (r.w / 2 - 0.3), a.z - a.tx * (r.w / 2 - 0.3), 3.2]); }
+        for (var j = 8; j < r.smp.length - 4; j += 9) {
+          var a = r.smp[j], hw = r.w / 2 + 0.5, ang = Math.atan2(a.tx, a.tz);
+          add(CYL6, '#222', a.x, 4.3, a.z, ang, 0.025, r.w + 1, 0.025, Math.PI / 2, 0); // سلك من الحيطة للحيطة
+          add(CYL6, '#222', a.x, 4.15, a.z, 0, 0.02, 0.3, 0.02); lamps.push([a.x, a.z, 3.95]);
+        }
+        for (var zj = 4; zj < r.smp.length - 3; zj += 6) zeena(r.smp[zj], r.w + 1, 4.8);
         if (Math.random() < 0.7) { var tp = r.smp[Math.floor(r.smp.length / 2)]; add(SPH, '#4a4238', tp.x + tp.tz * (r.w / 2 - 0.4), 0.2, tp.z - tp.tx * (r.w / 2 - 0.4), 0, 1.2, 0.6, 1.2); }
         return;
       }
+      if (r.type === 'street') for (var zz = 10; zz < r.smp.length - 6; zz += 16) zeena(r.smp[zz], r.w + 4.4, 5.6);
       for (var i = 6; i < r.smp.length - 4; i += 11) {
         var p = r.smp[i], side = (i / 11) % 2 ? 1 : -1, nx = p.tz * side, nz = -p.tx * side, d = r.w / 2 + 1.4;
         var x = p.x + nx * d, z = p.z + nz * d; if (W.inside(x, z)) continue;
@@ -687,6 +719,13 @@
     var im = new THREE.InstancedMesh(bulbG, W.lampMat, lamps.length), mm = new THREE.Matrix4();
     lamps.forEach(function (p, i) { mm.makeTranslation(p[0], p[2], p[1]); im.setMatrixAt(i, mm); });
     G.scene.add(im); W.lamps = lamps;
+  }
+  // زينة: حبل ملون عليه رايات صغيرة بين البيوت
+  var FLAG = new THREE.ConeGeometry(0.16, 0.32, 3); FLAG.rotateX(Math.PI);
+  function zeena(a, span, y) {
+    var nx = a.tz, nz = -a.tx, ang = Math.atan2(a.tx, a.tz), n = Math.floor(span / 0.55), cols = ['#e8443a', '#ffcc29', '#2f8f5e', '#3d6fb6', '#f2f0ea', '#7a2d5a'];
+    add(CYL6, '#333', a.x, y, a.z, ang, 0.015, span, 0.015, Math.PI / 2, 0);
+    for (var i = 1; i < n; i++) { var t = -span / 2 + i * span / n, sag = Math.sin(i / n * Math.PI) * 0.35; add(FLAG, cols[i % cols.length], a.x + nx * t, y - 0.2 - sag, a.z + nz * t, ang, 1, 1, 0.25); }
   }
   // مباني بعيدة حوالين الماب (تشوفها ومتعرفش توصلها)
   function skyline() {
@@ -709,7 +748,7 @@
     W.skyMat = new THREE.MeshLambertMaterial({ map: wd, vertexColors: true, emissive: 0xffffff, emissiveMap: wl, emissiveIntensity: 0 });
     W.flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     add(BOX, '#bba57f', 0, -0.06, 0, 0, 560, 0.1, 560);
-    buildRoads(); drawRoads(); landmarks(); fillRoads(); streetLife(); skyline();
+    buildRoads(); drawRoads(); landmarks(); fillRoads(); outdoorSeats(); streetLife(); skyline();
     flush(scene);
     W.buildMini();
   };
@@ -799,7 +838,7 @@
     });
     x.fillStyle = '#5d9a40'; [[0, 0, 8.5], [135, -95, 6.5]].forEach(function (cc) { var q = W.toMini(cc[0], cc[1]); x.beginPath(); x.arc(q[0], q[1], cc[2] * k, 0, 7); x.fill(); });
     x.direction = 'rtl'; x.textAlign = 'center'; x.font = 'bold 17px Cairo, sans-serif';
-    Object.keys(W.places).forEach(function (n) {
+    if (false) Object.keys(W.places).forEach(function (n) {
       var p = W.places[n]; if (!p || !p.name || n === 'stop' || n === 'sona' || p.secret) return;
       var q = W.toMini(p.x, p.z), tw = x.measureText(p.name).width + 14;
       x.fillStyle = 'rgba(27,23,20,.85)'; x.fillRect(q[0] - tw / 2, q[1] - 12, tw, 22); x.fillStyle = '#ffcc29'; x.fillText(p.name, q[0], q[1] + 6);

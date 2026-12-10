@@ -32,11 +32,17 @@
     });
     // زباين قاعدين على القهاوي
     var seats = G.world.seats.slice(), n = 0;
-    while (seats.length && n < 6) {
-      var i = Math.floor(Math.random() * seats.length), s = seats.splice(i, 1)[0]; if (Math.random() < 0.4) continue;
+    while (seats.length && n < 30) {
+      var i = Math.floor(Math.random() * seats.length), s = seats.splice(i, 1)[0]; if (Math.random() < 0.35) continue;
       var sit = new G.actors.Actor({ kind: 'sitter', x: s.x, z: s.z, yaw: s.yaw, look: { shirt: G.pick(['#e9e2d0', '#6e4b8b', '#3a3a3a', '#8a6a4a']), robe: Math.random() < 0.5, longSleeve: true, mustache: Math.random() < 0.6 }, sit: 0.52, hp: 9999 });
       sit.baseYaw = s.yaw; n++;
     }
+    // الباعة
+    G.world.vendors.forEach(function (v, j) {
+      var a = new G.actors.Actor({ kind: 'friend', x: v.x, z: v.z, yaw: v.yaw, look: { shirt: G.pick(['#e9e2d0', '#8a6a4a', '#3a3a3a']), robe: true, longSleeve: true, mustache: true, hat: '#f2f0ea' }, hp: 9999 });
+      a.baseYaw = v.yaw; a.id = 'v' + j; a.name = 'بياع ' + v.kind; a.shop = 'cart_' + v.kind; S.npcs[a.id] = a;
+    });
+    G.actors.spawnKids(); G.actors.spawnAnimals();
   };
 
   var CASUAL = {
@@ -57,6 +63,11 @@
     foul: { title: 'فول وطعمية أبو علي', items: [{ n: 'ساندوتش فول', p: 5, hp: 15 }, { n: 'ساندوتش طعمية', p: 5, hp: 15 }, { n: 'طبق فول بالزيت الحار', p: 15, hp: 40 }, { n: 'فطار عيلة كامل', p: 30, hp: 100 }] },
     market: { title: 'سوبر ماركت البركة', items: [{ n: 'إزازة مية', p: 5, hp: 10 }, { n: 'كانز بيبسي', p: 12, hp: 15 }, { n: 'كيس شيبسي', p: 7, hp: 10 }, { n: 'عصير مانجة', p: 10, hp: 20 }] },
     hospital: { title: 'مستشفى نجيّة العام', items: [{ n: 'غيار على جرح', p: 25, hp: 35 }, { n: 'علاج كامل', p: 60, hp: 100 }] },
+    'cart_بطاطا': { title: 'عربية البطاطا', items: [{ n: 'بطاطا مشوية', p: 10, hp: 20 }] },
+    'cart_فاكهة': { title: 'عربية الفاكهة', items: [{ n: 'كيلو برتقان', p: 15, hp: 20 }, { n: 'موزتين', p: 8, hp: 12 }] },
+    'cart_ترمس': { title: 'عربية الترمس', items: [{ n: 'كيس ترمس', p: 5, hp: 8 }, { n: 'حمص الشام', p: 7, hp: 12 }] },
+    'cart_عرقسوس': { title: 'عرقسوس', items: [{ n: 'كوباية عرقسوس', p: 5, hp: 10 }, { n: 'كوباية تمر هندي', p: 5, hp: 10 }] },
+    'cart_فول': { title: 'عربية فول', items: [{ n: 'ساندوتش فول', p: 5, hp: 15 }, { n: 'طبق فول', p: 12, hp: 30 }] },
     clothes: { title: 'محل هدوم الشياكة', clothes: true }, garage: { title: 'جراج الأسطى جابر', garage: true },
     secret: { title: 'مخزن سري', secret: true }, police: { title: 'قسم شرطة نجيّة', police: true }
   };

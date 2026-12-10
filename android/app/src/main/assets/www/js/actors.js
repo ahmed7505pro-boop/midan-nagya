@@ -31,9 +31,6 @@
   }
   A.P = P;
   var SPH = new THREE.SphereGeometry(0.5, 8, 6), SPHs = new THREE.SphereGeometry(0.5, 5, 3), CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
-  var TCYL = new THREE.CylinderGeometry(0.215, 0.175, 0.52, 8), PELV = new THREE.CylinderGeometry(0.17, 0.16, 0.22, 8);
-  var CAPA = new THREE.CapsuleGeometry(0.058, 0.17, 2, 6), CAPF = new THREE.CapsuleGeometry(0.05, 0.18, 2, 6), CAPT = new THREE.CapsuleGeometry(0.078, 0.27, 2, 6), CAPS = new THREE.CapsuleGeometry(0.066, 0.3, 2, 6);
-  var HAIR = new THREE.SphereGeometry(0.163, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.52), ROBE = new THREE.CylinderGeometry(0.22, 0.32, 0.95, 8, 1, true);
   var TOR = new THREE.TorusGeometry(0.05, 0.016, 4, 8);
 
   // ---------- العِدّة: أشكال كرتونية مدمجة ----------
@@ -64,43 +61,65 @@
 
   // ---------- الموديل بعضم: ميش واحد لكل شخصية ----------
   var gCache = {};
+  // قطعة مسحوبة بأضلاع (شكل لو-بولي): قاعدة rb=[x,z] ورأس rt=[x,z]، بين ارتفاعين
+  var tCache = {};
+  function taper(rb, rt, h, sides, zt) {
+    var k = rb + '|' + rt + '|' + h + '|' + sides + '|' + (zt || 0);
+    if (tCache[k]) return tCache[k];
+    var g = new THREE.CylinderGeometry(1, 1, h, sides, 1, false, Math.PI / sides), pos = g.attributes.position;
+    for (var i = 0; i < pos.count; i++) {
+      var top = pos.getY(i) > 0, r = top ? rt : rb;
+      pos.setX(i, pos.getX(i) * r[0]); pos.setZ(i, pos.getZ(i) * r[1] + (top ? (zt || 0) : 0));
+    }
+    g.computeVertexNormals(); return (tCache[k] = g);
+  }
+  A.taper = taper;
+  function seg(p, c, bone, x, y0, y1, rb, rt, sides, z, zt) { p.push(P(taper(rb, rt, y1 - y0, sides || 6, zt), c, x, (y0 + y1) / 2, z || 0, 1, 1, 1, 0, 0, 0, bone)); }
   function geoFor(o) {
     var key = JSON.stringify(o);
     if (gCache[key]) return gCache[key];
     var sk = o.skin, sh = o.shirt, pa = o.pants, hr = o.hair, sho = o.shoes || '#1a1a1a', p = [];
-    p.push(P(PELV, pa, 0, 0.93, 0, 1, 1, 1, 0, 0, 0, 0));
-    p.push(P(TCYL, sh, 0, 1.27, 0, 1, 1, 1, 0, 0, 0, 1));
-    p.push(P(SPH, sh, 0, 1.49, 0, 0.5, 0.2, 0.3, 0, 0, 0, 1));
-    p.push(P(CYL, sk, 0, 1.6, 0, 0.12, 0.13, 0.12, 0, 0, 0, 2));
-    p.push(P(SPH, sk, 0, 1.77, 0, 0.31, 0.35, 0.31, 0, 0, 0, 2));
-    p.push(P(HAIR, hr, 0, 1.79, -0.01, 1, 1, 1, -0.25, 0, 0, 2));
-    p.push(P(SPHs, '#1a1410', 0.055, 1.79, 0.142, 0.045, 0.05, 0.03, 0, 0, 0, 2)); p.push(P(SPHs, '#1a1410', -0.055, 1.79, 0.142, 0.045, 0.05, 0.03, 0, 0, 0, 2));
-    p.push(P(SPHs, sk, 0, 1.745, 0.155, 0.05, 0.07, 0.07, 0, 0, 0, 2));
-    if (o.mustache) p.push(P(CYL, hr, 0, 1.712, 0.145, 0.03, 0.11, 0.03, 0, 0, Math.PI / 2, 2));
-    if (o.beard) p.push(P(SPH, o.beardC || '#3a3a3a', 0, 1.69, 0.06, 0.27, 0.2, 0.24, 0, 0, 0, 2));
-    if (o.cap) { p.push(P(CYL, o.cap, 0, 1.9, 0, 0.33, 0.09, 0.33, 0, 0, 0, 2)); p.push(P(CYL, o.cap, 0, 1.87, 0.13, 0.3, 0.02, 0.22, 0, 0, 0, 2)); }
-    if (o.hat) p.push(P(CYL, o.hat, 0, 1.9, 0, 0.3, 0.13, 0.3, 0, 0, 0, 2));
+    // الوسط والبطن والصدر (أعرض عند الكتاف)
+    seg(p, pa, 0, 0, 0.84, 1.02, [0.165, 0.105], [0.15, 0.1], 8);
+    seg(p, sh, 1, 0, 1.0, 1.2, [0.15, 0.1], [0.17, 0.11], 8);
+    seg(p, sh, 1, 0, 1.2, 1.42, [0.17, 0.11], [0.24, 0.125], 8, 0, 0.01);
+    seg(p, sh, 1, 0, 1.42, 1.52, [0.24, 0.125], [0.15, 0.09], 8, 0.01);
+    if (o.vest) { seg(p, o.vest, 1, 0, 1.06, 1.2, [0.158, 0.106], [0.178, 0.116], 8); seg(p, o.vest, 1, 0, 1.2, 1.4, [0.178, 0.116], [0.243, 0.13], 8); }
+    // الرقبة والراس
+    seg(p, sk, 2, 0, 1.5, 1.6, [0.06, 0.06], [0.055, 0.055], 6);
+    seg(p, sk, 2, 0, 1.59, 1.68, [0.065, 0.075], [0.095, 0.1], 6, 0.01);
+    seg(p, sk, 2, 0, 1.68, 1.8, [0.095, 0.1], [0.1, 0.11], 6, 0.01, -0.005);
+    seg(p, sk, 2, 0, 1.8, 1.9, [0.1, 0.11], [0.06, 0.07], 6, 0.005);
+    seg(p, hr, 2, 0, 1.78, 1.93, [0.106, 0.118], [0.065, 0.075], 6, -0.006);
+    p.push(P(taper([0.02, 0.02], [0.012, 0.012], 0.06, 4), sk, 0, 1.75, 0.11, 1, 1, 1, 0.3, 0, 0, 2));
+    p.push(P(new THREE.BoxGeometry(1, 1, 1), '#1a1410', 0.04, 1.77, 0.098, 0.03, 0.02, 0.01, 0, 0, 0, 2));
+    p.push(P(new THREE.BoxGeometry(1, 1, 1), '#1a1410', -0.04, 1.77, 0.098, 0.03, 0.02, 0.01, 0, 0, 0, 2));
+    if (o.mustache) p.push(P(new THREE.BoxGeometry(1, 1, 1), hr, 0, 1.715, 0.1, 0.08, 0.02, 0.02, 0, 0, 0, 2));
+    if (o.beard) seg(p, o.beardC || '#3a3a3a', 2, 0, 1.6, 1.72, [0.07, 0.07], [0.1, 0.105], 6, 0.025, -0.01);
+    if (o.cap) { seg(p, o.cap, 2, 0, 1.84, 1.95, [0.11, 0.12], [0.09, 0.1], 7); p.push(P(new THREE.BoxGeometry(1, 1, 1), o.cap, 0, 1.86, 0.15, 0.17, 0.02, 0.12, 0, 0, 0, 2)); }
+    if (o.hat) seg(p, o.hat, 2, 0, 1.84, 1.96, [0.11, 0.115], [0.105, 0.11], 7);
+    // الدراعات والرجلين
     [1, -1].forEach(function (s, i) {
-      p.push(P(CAPA, sh, s * 0.25, 1.37, 0, 1, 1, 1, 0, 0, 0, i ? 5 : 3));
-      p.push(P(CAPF, o.longSleeve ? sh : sk, s * 0.25, 1.12, 0, 1, 1, 1, 0, 0, 0, i ? 6 : 4));
-      p.push(P(SPHs, sk, s * 0.25, 0.97, 0.01, 0.11, 0.12, 0.11, 0, 0, 0, i ? 6 : 4));
-      p.push(P(CAPT, pa, s * 0.1, 0.7, 0, 1, 1, 1, 0, 0, 0, i ? 10 : 8));
-      p.push(P(CAPS, pa, s * 0.1, 0.3, 0, 1, 1, 1, 0, 0, 0, i ? 11 : 9));
-      p.push(P(SPHs, sho, s * 0.1, 0.06, 0.05, 0.13, 0.1, 0.26, 0, 0, 0, i ? 11 : 9));
+      var sb = i ? 5 : 3, eb = i ? 6 : 4, tb = i ? 10 : 8, kb = i ? 11 : 9;
+      seg(p, sh, sb, s * 0.27, 1.2, 1.47, [0.048, 0.048], [0.062, 0.062], 6);
+      seg(p, o.longSleeve ? sh : sk, eb, s * 0.27, 0.97, 1.21, [0.036, 0.036], [0.047, 0.047], 6);
+      seg(p, sk, eb, s * 0.27, 0.85, 0.97, [0.025, 0.035], [0.035, 0.04], 5);
+      seg(p, pa, tb, s * 0.1, 0.5, 0.92, [0.062, 0.066], [0.088, 0.092], 6);
+      seg(p, pa, kb, s * 0.1, 0.07, 0.51, [0.044, 0.048], [0.062, 0.066], 6);
+      p.push(P(taper([0.05, 0.12], [0.045, 0.09], 0.08, 6), sho, s * 0.1, 0.04, 0.04, 1, 1, 1, 0, 0, 0, kb));
     });
-    if (o.robe) p.push(P(ROBE, sh, 0, 0.6, 0, 1, 1, 1, 0, 0, 0, 0));
-    if (o.vest) p.push(P(new THREE.CylinderGeometry(0.222, 0.182, 0.42, 8, 1, true), o.vest, 0, 1.3, 0, 1, 1, 1, 0, 0, 0, 1));
+    if (o.robe) seg(p, sh, 0, 0, 0.12, 1.02, [0.3, 0.22], [0.17, 0.115], 8);
     return (gCache[key] = bake(p, true));
   }
   var SKINS = ['#c68a5c', '#a8714a', '#d9a07a', '#8a5a3a', '#b07a50'];
   A.makeModel = function (o) {
     o = Object.assign({ skin: G.pick(SKINS), shirt: '#3d6fb6', pants: '#2b2b33', hair: '#1b1410' }, o || {});
     Object.keys(o).forEach(function (k) { if (o[k] === undefined || o[k] === '') delete o[k]; });
-    if (!G.charMat) G.charMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (!G.charMat) G.charMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     var B = function (x, y, z, parent) { var b = new THREE.Bone(); b.position.set(x, y, z); if (parent) parent.add(b); return b; };
     var hips = B(0, 0.95, 0), chest = B(0, 0.2, 0, hips), head = B(0, 0.47, 0, chest);
-    var shL = B(0.25, 0.35, 0, chest), elL = B(0, -0.25, 0, shL), shR = B(-0.25, 0.35, 0, chest), elR = B(0, -0.25, 0, shR), hand = B(0, -0.28, 0.01, elR);
-    var thL = B(0.1, -0.05, 0, hips), knL = B(0, -0.42, 0, thL), thR = B(-0.1, -0.05, 0, hips), knR = B(0, -0.42, 0, thR);
+    var shL = B(0.27, 0.32, 0, chest), elL = B(0, -0.26, 0, shL), shR = B(-0.27, 0.32, 0, chest), elR = B(0, -0.26, 0, shR), hand = B(0, -0.28, 0.01, elR);
+    var thL = B(0.1, -0.03, 0, hips), knL = B(0, -0.42, 0, thL), thR = B(-0.1, -0.03, 0, hips), knR = B(0, -0.42, 0, thR);
     var bones = [hips, chest, head, shL, elL, shR, elR, hand, thL, knL, thR, knR];
     var mesh = new THREE.SkinnedMesh(geoFor(o), G.charMat);
     mesh.add(hips); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
@@ -234,7 +253,7 @@
   Actor.prototype.resolveHit = function () {
     var W = G.WEAP[this.weapon] || G.WEAP.fist, self = this, p = this.root.position, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     A.list.forEach(function (t) {
-      if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter') return;
+      if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid') return;
       if (self.kind !== 'player' && t.kind !== 'player') return;
       var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
@@ -366,6 +385,11 @@
           a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 7);
           if (dp > 1.5) a.speed = pv ? 5 : 3.8; else if (Math.random() < dt * 1.4) a.attack();
         }
+      } else if (a.kind === 'kid') {
+        var bl = a.ball, bp = bl.mesh.position, bx = bp.x - p.x, bz = bp.z - p.z, bd = Math.sqrt(bx * bx + bz * bz);
+        if (bd > 0.6) { a.yaw = G.angLerp(a.yaw, Math.atan2(bx, bz), dt * 6); a.speed = Math.min(4, 1.5 + bd); }
+        else { var ka = Math.atan2(a.home.x - bp.x, a.home.z - bp.z) + G.rand(-1.6, 1.6), kp = G.rand(3, 6); bl.vx = Math.sin(ka) * kp; bl.vz = Math.cos(ka) * kp; a.atkT = 0; }
+        if (dp < 2) { a.face(pp.x, pp.z, dt * 4); a.speed = 0; }
       } else if (a.kind === 'friend') {
         if (dp < 5 && a.sit == null) a.face(pp.x, pp.z, dt * 4); else a.yaw = G.angLerp(a.yaw, a.baseYaw || 0, dt * 2);
       }
@@ -375,6 +399,63 @@
       }
       a.animate(dt);
     }
+  };
+  // ---------- عيال بيلعبوا كورة ----------
+  A.balls = [];
+  A.spawnKids = function () {
+    (G.world.kidSpots || []).forEach(function (h) {
+      var ball = { mesh: new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), new THREE.MeshLambertMaterial({ color: 0xf2f0ea, flatShading: true })), vx: 0, vz: 0, home: h };
+      ball.mesh.position.set(h.x, 0.14, h.z); G.scene.add(ball.mesh); A.balls.push(ball);
+      for (var i = 0; i < 3; i++) {
+        var k = new Actor({ kind: 'kid', x: h.x + G.rand(-3, 3), z: h.z + G.rand(-3, 3), look: { shirt: G.pick(['#e8443a', '#3d6fb6', '#ffcc29', '#2f8f5e']), pants: G.pick(['#2b3f6b', '#333']), hair: '#1b1410' }, hp: 9999 });
+        k.model.scale.setScalar(0.68); k.ball = ball; k.home = h; k.r = 0.25;
+      }
+    });
+  };
+  A.updateBalls = function (dt) {
+    A.balls.forEach(function (b) {
+      var p = b.mesh.position, r = G.world.collide(p.x + b.vx * dt, p.z + b.vz * dt, 0.14);
+      if (r.hit) { b.vx *= -0.6; b.vz *= -0.6; }
+      p.x = r.x; p.z = r.z; b.vx *= Math.pow(0.4, dt); b.vz *= Math.pow(0.4, dt);
+      if (G.dist2(p.x, p.z, b.home.x, b.home.z) > 9) { b.vx += (b.home.x - p.x) * dt; b.vz += (b.home.z - p.z) * dt; }
+      b.mesh.rotation.x += b.vz * dt * 6; b.mesh.rotation.z -= b.vx * dt * 6;
+    });
+  };
+  // ---------- قطط وكلاب ----------
+  A.animals = [];
+  function animalGeo(dog) {
+    var c = dog ? G.pick(['#b08a5a', '#d8c39d', '#6b4a2f']) : G.pick(['#e08a3a', '#9a9a9a', '#f2f0ea', '#333']), p = [], s = dog ? 1 : 0.6;
+    p.push(P(taper([0.12 * s, 0.3 * s], [0.11 * s, 0.28 * s], 0.22 * s, 6), c, 0, 0.42 * s, 0, 1, 1, 1, Math.PI / 2, 0, 0));
+    p.push(P(taper([0.09 * s, 0.1 * s], [0.07 * s, 0.08 * s], 0.16 * s, 6), c, 0, 0.56 * s, 0.34 * s, 1, 1, 1, 0.3, 0, 0));
+    p.push(P(new THREE.BoxGeometry(1, 1, 1), dog ? '#3a2a1a' : c, 0, 0.53 * s, 0.45 * s, 0.07 * s, 0.06 * s, 0.1 * s));
+    [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (q) { p.push(P(taper([0.03 * s, 0.03 * s], [0.035 * s, 0.035 * s], 0.34 * s, 4), c, q[0] * 0.08 * s, 0.17 * s, q[1] * 0.2 * s)); });
+    p.push(P(taper([0.015, 0.015], [0.03 * s, 0.03 * s], 0.3 * s, 4), c, 0, 0.55 * s, -0.36 * s, 1, 1, 1, dog ? -0.6 : -0.2, 0, 0));
+    [1, -1].forEach(function (q) { p.push(P(taper([0.03 * s, 0.02 * s], [0.001, 0.001], 0.08 * s, 3), c, q * 0.05 * s, 0.67 * s, 0.33 * s)); });
+    return bake(p);
+  }
+  A.spawnAnimals = function () {
+    for (var i = 0; i < 10; i++) {
+      var dog = i % 3 === 0, pt = A.sidewalkPoint({ x: 0, z: 0 }, 120), m = new THREE.Mesh(animalGeo(dog), G.charMat); m.castShadow = true;
+      m.position.set(pt.x, 0, pt.z); G.scene.add(m);
+      A.animals.push({ m: m, home: pt, tgt: pt, dog: dog, t: Math.random() * 5, wait: 0 });
+    }
+  };
+  A.updateAnimals = function (dt) {
+    var pp = G.player.root.position, cull = G.Q[G.qualityLevel()].far * 0.5;
+    A.animals.forEach(function (a) {
+      var p = a.m.position, dpx = pp.x - p.x, dpz = pp.z - p.z, dp = Math.sqrt(dpx * dpx + dpz * dpz);
+      a.m.visible = dp < cull; if (dp > 90) return;
+      var sp = 0;
+      if (dp < 3.5) { a.m.rotation.y = G.angLerp(a.m.rotation.y, Math.atan2(-dpx, -dpz), dt * 6); sp = a.dog ? 4 : 5; }
+      else if (a.wait > 0) a.wait -= dt;
+      else {
+        var tx = a.tgt.x - p.x, tz = a.tgt.z - p.z, td = Math.sqrt(tx * tx + tz * tz);
+        if (td < 0.8) { a.wait = G.rand(1, 5); a.tgt = A.sidewalkPoint(a.home, 18); }
+        else { a.m.rotation.y = G.angLerp(a.m.rotation.y, Math.atan2(tx, tz), dt * 4); sp = a.dog ? 1.4 : 1.1; }
+      }
+      if (sp) { var r = G.world.collide(p.x + Math.sin(a.m.rotation.y) * sp * dt, p.z + Math.cos(a.m.rotation.y) * sp * dt, 0.2); p.x = r.x; p.z = r.z; if (r.hit) a.tgt = A.sidewalkPoint(a.home, 18); a.t += dt * sp * 4; p.y = Math.abs(Math.sin(a.t)) * 0.04; }
+      else p.y = 0;
+    });
   };
   A.clearKind = function (kind) { for (var i = A.list.length - 1; i >= 0; i--) if (A.list[i].kind === kind) A.list[i].remove(); };
 })();

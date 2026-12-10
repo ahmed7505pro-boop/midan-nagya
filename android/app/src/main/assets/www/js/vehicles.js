@@ -1,91 +1,130 @@
-// vehicles.js — موتوسيكلات وتكاتك وميكروباصات وعربيات بشكل مدور، الزحمة على الشوارع، البوكس
+// vehicles.js — موتوسيكلات وتكاتك وميكروباصات وعربيات بشكل لو-بولي، الزحمة على الشوارع، البوكس
 'use strict';
 (function () {
   var Vh = G.veh = { list: [] };
   var P = function () { return G.actors.P.apply(null, arguments); };
-  var SPH = new THREE.SphereGeometry(0.5, 10, 7), CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 12), BOX = new THREE.BoxGeometry(1, 1, 1);
-  var TIRE = new THREE.TorusGeometry(0.3, 0.085, 6, 14), HCYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 12, 1, false, 0, Math.PI);
-
-  // جنب العربية: شكل ثنائي بيتمد بالعرض بحواف مدورة (z للطول، y للارتفاع)
-  function side(pts, width, bevel) {
-    var s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]);
-    for (var i = 1; i < pts.length; i++) {
-      var p = pts[i];
-      if (p.length === 4) s.quadraticCurveTo(p[2], p[3], p[0], p[1]); else s.lineTo(p[0], p[1]);
-    }
-    var g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 6 });
-    g.translate(0, 0, -(width - bevel * 2) / 2);
-    g.rotateY(-Math.PI / 2); // الطول يبقى على z
-    g.deleteAttribute('uv');
-    return g;
-  }
-  function wheel(p, x, y, z, r) {
-    p.push(P(TIRE, '#151515', x, y, z, r / 0.3, r / 0.3, 1.4, 0, Math.PI / 2, 0));
-    p.push(P(CYL, '#b8b8b8', x, y, z, r * 1.0, 0.12, r * 1.0, 0, 0, Math.PI / 2));
-  }
+  var BOX = new THREE.BoxGeometry(1, 1, 1);
 
   G.VTYPES = {
-    bike: { name: 'موتوسيكل صيني', max: 21, acc: 13, turn: 2.5, r: 0.6, len: 0.9, price: 2000, seat: { y: 0.92, z: -0.2, x: 0 }, ride: true },
-    sport: { name: 'موتوسيكل سبور', max: 28, acc: 17, turn: 2.6, r: 0.6, len: 0.9, price: 5000, seat: { y: 0.98, z: -0.25, x: 0 }, ride: true },
-    tuktuk: { name: 'توكتوك', max: 15, acc: 8, turn: 2.1, r: 0.9, len: 1.1, price: 3500, seat: { y: 0.82, z: 0.45, x: 0 }, ride: true },
-    car: { name: 'عربية ١٢٨', max: 20, acc: 9, turn: 1.8, r: 1.0, len: 1.6, price: 8000, seat: { y: 0.5, z: 0.05, x: 0.36 } },
-    bus: { name: 'ميكروباص', max: 16, acc: 6, turn: 1.4, r: 1.2, len: 2.2, price: 0, seat: { y: 0.98, z: 1.45, x: 0.45 } },
-    police: { name: 'بوكس شرطة', max: 22, acc: 11, turn: 2.0, r: 1.1, len: 1.8, price: 0, seat: { y: 0.6, z: 0.2, x: 0.4 } }
+    bike: { name: 'موتوسيكل صيني', max: 21, acc: 13, turn: 2.5, r: 0.6, len: 0.9, price: 2000, seat: { y: 0.93, z: -0.22, x: 0 }, ride: true },
+    sport: { name: 'موتوسيكل سبور', max: 28, acc: 17, turn: 2.6, r: 0.6, len: 0.9, price: 5000, seat: { y: 0.98, z: -0.3, x: 0 }, ride: true },
+    tuktuk: { name: 'توكتوك', max: 15, acc: 8, turn: 2.1, r: 0.9, len: 1.1, price: 3500, seat: { y: 0.88, z: 0.22, x: 0 }, ride: true },
+    hatch: { name: 'عربية جولف', max: 22, acc: 10, turn: 1.9, r: 1.0, len: 1.5, price: 9000, seat: { y: 0.36, z: -0.15, x: 0.36 } },
+    car: { name: 'عربية ١٢٨', max: 20, acc: 9, turn: 1.8, r: 1.0, len: 1.7, price: 8000, seat: { y: 0.36, z: 0, x: 0.36 } },
+    bus: { name: 'ميكروباص', max: 16, acc: 6, turn: 1.4, r: 1.2, len: 2.2, price: 0, seat: { y: 0.9, z: 1.5, x: 0.45 } },
+    police: { name: 'بوكس شرطة', max: 22, acc: 11, turn: 2.0, r: 1.1, len: 1.8, price: 0, seat: { y: 0.36, z: 0, x: 0.36 } }
   };
+  // متوازي أضلاع مسحوب: قاعدة (w0×l0) ورأس (w1×l1) مزحوح zo لقدام، بارتفاع h
+  var prCache = {};
+  function prism(w0, l0, w1, l1, h, zo) {
+    var k = [w0, l0, w1, l1, h, zo || 0].join(); if (prCache[k]) return prCache[k];
+    var g = new THREE.BoxGeometry(1, h, 1), p = g.attributes.position;
+    for (var i = 0; i < p.count; i++) { var top = p.getY(i) > 0; p.setX(i, p.getX(i) * (top ? w1 : w0)); p.setZ(i, p.getZ(i) * (top ? l1 : l0) + (top ? (zo || 0) : 0)); }
+    g.computeVertexNormals(); return (prCache[k] = g);
+  }
+  function poly(pts, width) { // شكل جانبي مسطح بالعرض (للموتوسيكل)
+    var s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]); for (var i = 1; i < pts.length; i++) s.lineTo(pts[i][0], pts[i][1]);
+    var g = new THREE.ExtrudeGeometry(s, { depth: width, bevelEnabled: false }); g.translate(0, 0, -width / 2); g.rotateY(-Math.PI / 2); g.deleteAttribute('uv'); return g;
+  }
+  var TIRE = new THREE.CylinderGeometry(1, 1, 1, 10), RIM = new THREE.CylinderGeometry(1, 1, 1, 7);
+  function wheel(p, x, y, z, r, w) {
+    p.push(P(TIRE, '#1b1b1b', x, y, z, r, w, r, 0, 0, Math.PI / 2));
+    p.push(P(RIM, '#b9bcc0', x + (x >= 0 ? 0.01 : -0.01), y, z, r * 0.62, w + 0.02, r * 0.62, 0, 0, Math.PI / 2));
+    p.push(P(RIM, '#6f7378', x + (x >= 0 ? 0.02 : -0.02), y, z, r * 0.2, w + 0.04, r * 0.2, 0, 0, Math.PI / 2));
+  }
+  function bx(p, c, x, y, z, w, h, l, rx) { p.push(P(BOX, c, x, y, z, w, h, l, rx || 0)); }
 
   var cache = {};
   function geo(type, color) {
     var key = type + color; if (cache[key]) return cache[key];
-    var p = [], c = color, g;
-    if (type === 'bike' || type === 'sport') {
-      wheel(p, 0, 0.36, 0.72, 0.33); wheel(p, 0, 0.36, -0.68, 0.33);
-      p.push(P(CYL, '#777', 0, 0.62, 0, 0.09, 1.25, 0.09, Math.PI / 2 - 0.25, 0, 0));
-      p.push(P(SPH, c, 0, 0.88, 0.28, 0.34, 0.26, 0.62));                  // التانك
-      p.push(P(new THREE.CapsuleGeometry(0.15, 0.6, 3, 8), '#1b1b1b', 0, 0.86, -0.32, 1, 1, 1, Math.PI / 2, 0, 0)); // الكرسي
-      p.push(P(CYL, '#888', 0, 0.82, 0.6, 0.06, 0.62, 0.06, -0.35, 0, 0));
-      p.push(P(CYL, '#222', 0, 1.13, 0.68, 0.05, 0.72, 0.05, 0, 0, Math.PI / 2));
-      p.push(P(SPH, '#ffe9a8', 0, 1.0, 0.82, 0.18, 0.18, 0.12));
-      p.push(P(SPH, '#555', 0, 0.5, -0.05, 0.36, 0.32, 0.5));               // الموتور
-      p.push(P(CYL, '#9a9a9a', 0.17, 0.42, -0.55, 0.09, 0.7, 0.09, Math.PI / 2, 0, 0)); // الشكمان
-      if (type === 'sport') p.push(P(SPH, c, 0, 0.98, 0.55, 0.36, 0.42, 0.5));
-      p.push(P(SPH, c, 0, 0.62, -0.72, 0.2, 0.12, 0.5));
-    } else if (type === 'tuktuk') {
-      wheel(p, 0, 0.27, 1.05, 0.26); wheel(p, 0.62, 0.27, -0.55, 0.26); wheel(p, -0.62, 0.27, -0.55, 0.26);
-      g = side([[-1.15, 0.35], [-1.15, 1.0], [-0.2, 1.0], [0.5, 1.05], [0.95, 1.2, 0.95, 0.95], [1.05, 0.55], [0.9, 0.3, 1.05, 0.3], [-1.15, 0.35]], 1.3, 0.08); p.push({ g: g, c: c, b: 0 });
-      p.push(P(HCYL, '#1b1b1b', 0, 1.6, -0.1, 0.68, 2.3, 0.45, 0, 0, Math.PI / 2));    // السقف المدور
-      [[0.6, 0.85], [-0.6, 0.85], [0.6, -1.05], [-0.6, -1.05]].forEach(function (q) { p.push(P(CYL, '#1b1b1b', q[0], 1.35, q[1], 0.05, 0.7, 0.05)); });
-      p.push(P(BOX, '#a6d0e8', 0, 1.35, 0.98, 1.1, 0.5, 0.03));
-      p.push(P(new THREE.CapsuleGeometry(0.18, 0.8, 3, 8), '#6b3a2a', 0, 1.05, -0.55, 1, 1, 1, 0, 0, Math.PI / 2)); // كنبة الركاب
-      p.push(P(SPH, '#ffe9a8', 0, 0.95, 1.08, 0.16, 0.16, 0.1));
-      p.push(P(CYL, '#222', 0, 1.15, 0.8, 0.04, 0.6, 0.04, 0, 0, Math.PI / 2));
-      p.push(P(BOX, '#ffcc29', 0, 1.82, -1.08, 1.2, 0.1, 0.04));
+    var p = [], c = color, glass = '#202830';
+    if (type === 'hatch') {
+      wheel(p, 0.74, 0.32, 1.2, 0.32, 0.24); wheel(p, -0.74, 0.32, 1.2, 0.32, 0.24); wheel(p, 0.74, 0.32, -1.15, 0.32, 0.24); wheel(p, -0.74, 0.32, -1.15, 0.32, 0.24);
+      p.push(P(prism(1.62, 3.75, 1.6, 3.7, 0.4), c, 0, 0.52, 0, 1, 1, 1));
+      p.push(P(prism(1.6, 1.2, 1.54, 1.12, 0.1, -0.02), c, 0, 0.77, 1.28, 1, 1, 1));
+      p.push(P(prism(1.54, 2.3, 1.34, 1.45, 0.56, -0.32), glass, 0, 1.0, -0.42, 1, 1, 1));
+      p.push(P(prism(1.36, 1.5, 1.3, 1.42, 0.07), c, 0, 1.31, -0.74, 1, 1, 1));
+      [1, -1].forEach(function (s) {
+        bx(p, c, s * 0.71, 1.02, -0.38, 0.04, 0.5, 0.09);
+        bx(p, '#111', s * 0.86, 0.92, 0.55, 0.12, 0.08, 0.14); bx(p, '#111', s * 0.82, 0.5, 0, 0.02, 0.12, 2.6);
+      });
+      bx(p, '#111', 0, 0.56, 1.88, 1.4, 0.2, 0.04); bx(p, '#111', 0, 0.38, 1.9, 1.66, 0.12, 0.12); bx(p, '#111', 0, 0.38, -1.88, 1.66, 0.14, 0.12);
+      [0.43, 0.62].forEach(function (x) { [1, -1].forEach(function (s) { p.push(P(RIM, '#f4f1e6', s * x, 0.58, 1.9, 0.075, 0.04, 0.075, Math.PI / 2)); }); });
+      bx(p, '#e08a1e', 0.75, 0.42, 1.92, 0.1, 0.06, 0.04); bx(p, '#e08a1e', -0.75, 0.42, 1.92, 0.1, 0.06, 0.04);
+      bx(p, '#b3261e', 0.66, 0.66, -1.88, 0.26, 0.14, 0.04); bx(p, '#b3261e', -0.66, 0.66, -1.88, 0.26, 0.14, 0.04);
     } else if (type === 'car' || type === 'police') {
-      var wc = type === 'police' ? '#4a6a80' : '#2f3b44';
-      wheel(p, 0.74, 0.34, 1.15, 0.33); wheel(p, -0.74, 0.34, 1.15, 0.33); wheel(p, 0.74, 0.34, -1.15, 0.33); wheel(p, -0.74, 0.34, -1.15, 0.33);
-      g = side([[-1.95, 0.35], [-2.0, 0.8], [-1.35, 0.88], [-0.75, 1.42, -1.2, 1.4], [0.45, 1.45], [1.05, 0.9, 0.95, 1.4], [1.95, 0.82], [2.0, 0.4, 2.05, 0.75], [-1.95, 0.35]], 1.62, 0.1); p.push({ g: g, c: c, b: 0 });
-      g = side([[-1.15, 0.95], [-0.72, 1.36, -1.0, 1.33], [0.42, 1.39], [0.92, 0.95, 0.85, 1.32], [-1.15, 0.95]], 1.66, 0.02); p.push({ g: g, c: wc, b: 0 }); // الشبابيك
-      p.push(P(SPH, '#fff6cc', 0.55, 0.72, 1.98, 0.24, 0.16, 0.1)); p.push(P(SPH, '#fff6cc', -0.55, 0.72, 1.98, 0.24, 0.16, 0.1));
-      p.push(P(SPH, '#d62828', 0.6, 0.72, -1.98, 0.22, 0.14, 0.1)); p.push(P(SPH, '#d62828', -0.6, 0.72, -1.98, 0.22, 0.14, 0.1));
-      p.push(P(CYL, '#aaa', 0, 0.45, 2.02, 0.12, 1.6, 0.12, 0, 0, Math.PI / 2)); p.push(P(CYL, '#aaa', 0, 0.45, -2.0, 0.12, 1.6, 0.12, 0, 0, Math.PI / 2));
-      if (type === 'police') { p.push(P(BOX, '#264d8c', 0, 0.68, 0, 1.66, 0.18, 3.9)); p.push(P(BOX, '#222', 0, 1.52, -0.1, 1.1, 0.12, 0.35)); }
+      wheel(p, 0.76, 0.33, 1.32, 0.33, 0.24); wheel(p, -0.76, 0.33, 1.32, 0.33, 0.24); wheel(p, 0.76, 0.33, -1.3, 0.33, 0.24); wheel(p, -0.76, 0.33, -1.3, 0.33, 0.24);
+      p.push(P(prism(1.66, 4.25, 1.64, 4.2, 0.42), c, 0, 0.53, 0, 1, 1, 1));
+      p.push(P(prism(1.62, 1.3, 1.58, 1.24, 0.08), c, 0, 0.78, 1.45, 1, 1, 1));
+      p.push(P(prism(1.62, 1.0, 1.58, 0.96, 0.1), c, 0, 0.79, -1.6, 1, 1, 1));
+      p.push(P(prism(1.56, 2.05, 1.36, 1.35, 0.55, -0.05), type === 'police' ? '#2c3d4c' : glass, 0, 1.01, -0.12, 1, 1, 1));
+      p.push(P(prism(1.38, 1.4, 1.32, 1.32, 0.07), c, 0, 1.32, -0.16, 1, 1, 1));
+      [1, -1].forEach(function (s) {
+        bx(p, c, s * 0.725, 1.02, -0.1, 0.04, 0.5, 0.08);
+        bx(p, '#111', s * 0.84, 0.55, 0, 0.02, 0.07, 3.2); bx(p, '#111', s * 0.88, 0.92, 0.75, 0.1, 0.08, 0.12);
+      });
+      bx(p, '#111', 0, 0.36, 2.15, 1.7, 0.16, 0.12); bx(p, '#111', 0, 0.36, -2.13, 1.7, 0.16, 0.12);
+      bx(p, '#2b2b2b', 0, 0.58, 2.13, 0.6, 0.18, 0.04);
+      [1, -1].forEach(function (s) { bx(p, '#f4f1e6', s * 0.58, 0.58, 2.13, 0.36, 0.16, 0.04); bx(p, '#e9b20e', s * 0.8, 0.58, 2.13, 0.08, 0.16, 0.05); bx(p, '#b3261e', s * 0.6, 0.65, -2.12, 0.34, 0.14, 0.04); });
+      bx(p, '#f4f1e6', 0, 0.32, 2.22, 0.36, 0.08, 0.02);
+      if (type === 'police') { bx(p, '#264d8c', 0, 0.62, 0, 1.68, 0.16, 4.22); bx(p, '#1b1b1b', 0, 1.4, -0.16, 1.0, 0.1, 0.3); }
     } else if (type === 'bus') {
-      wheel(p, 0.92, 0.4, 1.5, 0.38); wheel(p, -0.92, 0.4, 1.5, 0.38); wheel(p, 0.92, 0.4, -1.5, 0.38); wheel(p, -0.92, 0.4, -1.5, 0.38);
-      g = side([[-2.3, 0.4], [-2.35, 2.05, -2.4, 1.3], [-1.9, 2.2], [1.45, 2.2], [2.25, 1.35, 2.1, 2.05], [2.35, 0.95], [2.3, 0.4], [-2.3, 0.4]], 1.95, 0.12); p.push({ g: g, c: c, b: 0 });
-      g = side([[-2.1, 1.35], [1.55, 1.35], [1.65, 2.0], [-2.0, 2.0], [-2.1, 1.35]], 1.99, 0.02); p.push({ g: g, c: '#4f6b80', b: 0 });
-      g = side([[1.7, 1.35], [2.2, 1.35], [1.62, 2.02], [1.7, 1.35]], 1.8, 0.02); p.push({ g: g, c: '#4f6b80', b: 0 });
-      p.push(P(BOX, '#2f5fa7', 0, 0.85, 0, 2.0, 0.16, 4.5));
-      p.push(P(BOX, '#3a3a3a', 0, 2.32, -0.6, 1.7, 0.12, 2.6));
-      for (var k = 0; k < 3; k++) p.push(P(BOX, G.pick(['#c8442e', '#2f8f5e', '#e9c46a', '#555']), G.rand(-0.5, 0.5), 2.55, -1.5 + k * 0.9, 0.7, 0.4, 0.6));
-      p.push(P(SPH, '#fff6cc', 0.65, 0.8, 2.33, 0.25, 0.2, 0.1)); p.push(P(SPH, '#fff6cc', -0.65, 0.8, 2.33, 0.25, 0.2, 0.1));
+      wheel(p, 0.9, 0.38, 1.45, 0.38, 0.26); wheel(p, -0.9, 0.38, 1.45, 0.38, 0.26); wheel(p, 0.9, 0.38, -1.5, 0.38, 0.26); wheel(p, -0.9, 0.38, -1.5, 0.38, 0.26);
+      p.push(P(prism(1.92, 4.6, 1.92, 4.55, 0.95), c, 0, 0.85, 0, 1, 1, 1));
+      p.push(P(prism(1.9, 4.5, 1.8, 3.9, 0.62, -0.28), glass, 0, 1.63, 0, 1, 1, 1));
+      p.push(P(prism(1.82, 3.95, 1.78, 3.85, 0.14), c, 0, 2.01, -0.28, 1, 1, 1));
+      [1, -1].forEach(function (s) { [-1.9, -0.9, 0.1, 1.1].forEach(function (z) { bx(p, c, s * 0.9, 1.63, z, 0.04, 0.62, 0.12); }); bx(p, c, s * 0.88, 1.63, 2.0, 0.04, 0.66, 0.1, 0.55); });
+      bx(p, '#2f5fa7', 0, 0.95, 0, 1.94, 0.16, 4.62);
+      bx(p, '#111', 0, 0.4, 2.32, 1.92, 0.16, 0.1); bx(p, '#111', 0, 0.4, -2.32, 1.92, 0.16, 0.1);
+      [1, -1].forEach(function (s) { bx(p, '#f4f1e6', s * 0.62, 0.8, 2.31, 0.38, 0.18, 0.04); bx(p, '#b3261e', s * 0.75, 0.9, -2.31, 0.2, 0.3, 0.04); });
+      bx(p, '#3a3a3a', 0, 2.14, -0.5, 1.5, 0.06, 2.4);
+      for (var k = 0; k < 3; k++) bx(p, G.pick(['#c8442e', '#2f8f5e', '#e9c46a', '#6b4a2f']), G.rand(-0.4, 0.4), 2.33, -1.4 + k * 0.85, 0.7, 0.34, 0.6);
+    } else if (type === 'tuktuk') {
+      wheel(p, 0, 0.26, 1.15, 0.26, 0.16); wheel(p, 0.64, 0.26, -0.62, 0.26, 0.18); wheel(p, -0.64, 0.26, -0.62, 0.26, 0.18);
+      bx(p, '#2b2b2b', 0, 0.42, -0.1, 1.15, 0.1, 2.1);
+      bx(p, c, 0, 0.66, -0.6, 1.28, 0.42, 1.05);
+      [1, -1].forEach(function (s) { p.push(P(prism(0.3, 0.6, 0.3, 0.52, 0.12), c, s * 0.64, 0.6, -0.62, 1, 1, 1)); });
+      bx(p, '#8b6b52', 0, 0.94, -0.62, 1.12, 0.14, 0.5); bx(p, '#8b6b52', 0, 1.18, -0.92, 1.12, 0.42, 0.1);
+      bx(p, c, 0, 0.72, 0.72, 0.92, 0.56, 0.62);
+      p.push(P(prism(0.82, 0.42, 0.5, 0.3, 0.46, 0.06), c, 0, 0.68, 1.15, 1, 1, 1));
+      [1, -1].forEach(function (s) { p.push(P(RIM, '#fff3c4', s * 0.22, 0.84, 1.33, 0.08, 0.05, 0.08, Math.PI / 2)); });
+      bx(p, '#3a3a3a', 0, 0.84, 0.22, 0.46, 0.1, 0.4); bx(p, '#3a3a3a', 0, 1.08, 0.02, 0.46, 0.4, 0.08);
+      p.push(P(RIM, '#222', 0, 1.12, 0.78, 0.025, 0.7, 0.025, 0, 0, Math.PI / 2));
+      bx(p, '#7fa9c4', 0, 1.38, 0.98, 0.94, 0.52, 0.03, -0.2);
+      bx(p, c, 0, 1.92, -0.1, 1.3, 0.07, 2.3); bx(p, c, 0, 1.8, 1.07, 1.3, 0.26, 0.07, 0.35); bx(p, c, 0, 1.82, -1.27, 1.3, 0.2, 0.07, -0.3);
+      bx(p, '#ffcc29', 0, 1.97, 0.4, 0.34, 0.08, 0.18);
+      [[0.6, 1.0], [-0.6, 1.0], [0.6, -1.1], [-0.6, -1.1]].forEach(function (q) { p.push(P(RIM, '#222', q[0], 1.35, q[1], 0.03, 1.12, 0.03)); });
+    } else if (type === 'sport') {
+      wheel(p, 0, 0.32, 0.72, 0.32, 0.14); wheel(p, 0, 0.32, -0.68, 0.32, 0.17);
+      p.push({ g: poly([[0.95, 0.92], [0.72, 1.16], [0.36, 1.05], [0.2, 0.6], [0.55, 0.45]], 0.38), c: c, b: 0 });
+      p.push({ g: poly([[0.36, 1.05], [0.06, 1.13], [-0.2, 0.98], [-0.04, 0.74], [0.26, 0.74]], 0.34), c: c, b: 0 });
+      p.push({ g: poly([[0.26, 0.74], [-0.16, 0.7], [-0.1, 0.42], [0.32, 0.42]], 0.27), c: '#222', b: 0 });
+      p.push({ g: poly([[-0.2, 0.98], [-0.88, 1.16], [-0.78, 1.04], [-0.3, 0.84]], 0.24), c: c, b: 0 });
+      p.push({ g: poly([[0.72, 1.16], [0.6, 1.33], [0.48, 1.18]], 0.22), c: '#3c4650', b: 0 });
+      bx(p, '#1b1b1b', 0, 1.02, -0.38, 0.28, 0.07, 0.42);
+      p.push(P(prism(0.12, 0.5, 0.1, 0.45, 0.14), '#d9d9d9', 0.16, 0.6, -0.55, 1, 1, 1, -0.3));
+      p.push(P(RIM, '#888', 0, 0.75, 0.82, 0.03, 0.75, 0.03, -0.35)); bx(p, '#222', 0, 1.12, 0.62, 0.62, 0.04, 0.04);
+      bx(p, '#fff3c4', 0, 0.98, 0.93, 0.2, 0.08, 0.04);
+    } else if (type === 'bike') {
+      wheel(p, 0, 0.32, 0.7, 0.32, 0.12); wheel(p, 0, 0.32, -0.66, 0.32, 0.14);
+      p.push({ g: poly([[0.42, 0.95], [0.1, 1.02], [-0.12, 0.92], [0.02, 0.78], [0.38, 0.8]], 0.3), c: c, b: 0 });
+      bx(p, '#1b1b1b', 0, 0.98, -0.42, 0.26, 0.08, 0.62);
+      p.push({ g: poly([[0.2, 0.75], [-0.18, 0.72], [-0.15, 0.42], [0.22, 0.42]], 0.26), c: '#555', b: 0 });
+      p.push(P(RIM, '#999', 0, 0.72, 0.6, 0.03, 0.7, 0.03, -0.35));
+      bx(p, '#222', 0, 1.12, 0.5, 0.7, 0.04, 0.04); p.push(P(RIM, '#fff3c4', 0, 1.02, 0.66, 0.09, 0.06, 0.09, Math.PI / 2));
+      bx(p, c, 0, 0.67, 0.72, 0.16, 0.04, 0.5, -0.1); bx(p, c, 0, 0.7, -0.7, 0.18, 0.04, 0.5, 0.15);
+      p.push(P(RIM, '#bbb', 0.15, 0.45, -0.45, 0.05, 0.8, 0.05, Math.PI / 2));
+      bx(p, '#333', 0, 0.85, -0.9, 0.3, 0.05, 0.3);
     }
     return (cache[key] = G.actors.bake(p));
   }
   function model(type, color) {
-    var c = color || (type === 'bike' ? '#2f5fa7' : type === 'sport' ? '#c8442e' : type === 'tuktuk' ? G.pick(['#c8442e', '#2f5fa7', '#1f8a83', '#7a2d5a']) : type === 'bus' ? '#f2f0ea' : type === 'police' ? '#f2f0ea' : G.pick(['#e8e2cf', '#c8442e', '#2f5fa7', '#d8b23a', '#3a3a3a']));
-    var g = new THREE.Group(), m = new THREE.Mesh(geo(type, c), G.world.flatMat); m.castShadow = true; g.add(m);
+    var c = color || (type === 'bike' ? G.pick(['#2f5fa7', '#1d1d1d', '#b3261e']) : type === 'sport' ? G.pick(['#3fae2a', '#c8442e', '#1f5fbf']) : type === 'tuktuk' ? G.pick(['#c8442e', '#2f5fa7', '#1f8a83', '#7a2d5a', '#e9b20e']) : type === 'bus' ? '#f2f0ea' : type === 'police' ? '#f2f0ea' : G.pick(['#e8e2cf', '#d63a2f', '#4a6fa5', '#d8b23a', '#3a3a3a', '#6b8f71']));
+    if (!Vh.mat) Vh.mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    var g = new THREE.Group(), m = new THREE.Mesh(geo(type, c), Vh.mat); m.castShadow = true; g.add(m);
     if (type === 'police') {
       var l1 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 5), new THREE.MeshBasicMaterial({ color: 0xff2b2b })), l2 = new THREE.Mesh(l1.geometry, new THREE.MeshBasicMaterial({ color: 0x2b5bff }));
-      l1.position.set(0.3, 1.62, -0.1); l2.position.set(-0.3, 1.62, -0.1); g.add(l1); g.add(l2); g.userData.lights = [l1, l2];
+      l1.position.set(0.28, 1.5, -0.16); l2.position.set(-0.28, 1.5, -0.16); g.add(l1); g.add(l2); g.userData.lights = [l1, l2];
     }
     g.userData.color = c; return g;
   }
@@ -135,7 +174,7 @@
         var ap = a.root.position, ex = ap.x - p.x, ez = ap.z - p.z; if (Math.abs(ex) > 4 || Math.abs(ez) > 4) continue;
         var ed = Math.sqrt(ex * ex + ez * ez);
         if (ed < T.r + T.len * 0.8) {
-          if (a.kind === 'friend' || a.kind === 'sitter' || this !== Vh.cur) { a.move(ex / ed * 1.5, ez / ed * 1.5); continue; }
+          if (a.kind === 'friend' || a.kind === 'sitter' || a.kind === 'kid' || this !== Vh.cur) { a.move(ex / ed * 1.5, ez / ed * 1.5); continue; }
           a.takeHit(Math.abs(this.speed) * 3, ex / ed, ez / ed, this === Vh.cur ? G.player : null); this.speed *= 0.7;
         }
       }
@@ -155,7 +194,7 @@
     return [s.x + s.tz * dir * -off, s.z - s.tx * dir * -off];
   }
   Vh.spawnTraffic = function (n) {
-    var types = ['bus', 'car', 'tuktuk', 'bus', 'car', 'tuktuk', 'bike', 'car'], roads = G.world.roads.filter(function (r) { return r.type !== 'alley'; });
+    var types = ['bus', 'car', 'tuktuk', 'hatch', 'bus', 'tuktuk', 'bike', 'car', 'hatch', 'sport'], roads = G.world.roads.filter(function (r) { return r.type !== 'alley'; });
     for (var i = 0; i < n; i++) {
       var r = G.pick(roads), si = Math.floor(G.rand(0.2, 0.8) * r.smp.length);
       var v = new Vehicle({ type: types[i % types.length], x: 0, z: 0, ai: 'road', aiSpeed: G.rand(8, 11) });

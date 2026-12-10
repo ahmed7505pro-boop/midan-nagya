@@ -36,10 +36,16 @@
 
   // ---------- الخريطة المصغرة ----------
   var mc = $('miniC'), mx = mc.getContext('2d');
-  $('mini').addEventListener('click', function () { $('mini').classList.toggle('big'); });
+  function fitMini() {
+    var el = $('mini'), r = el.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(Math.min(1100, r.width * dpr)); if (r.width < 20) return;
+    if (mc.width !== w) { mc.width = mc.height = w; }
+  }
+  $('mini').addEventListener('click', function () { $('mini').classList.toggle('big'); fitMini(); });
+  window.addEventListener('resize', fitMini); setTimeout(fitMini, 500);
   U.mini = function () {
     if (!G.world.mini || !G.player) return;
-    var big = G.$('mini').classList.contains('big'), S = 260, src = G.world.mini, W = G.world;
+    if (mc.width < 40 || (U._fitT = (U._fitT || 0) + 1) % 20 === 0) fitMini();
+    var big = G.$('mini').classList.contains('big'), S = mc.width, src = G.world.mini, W = G.world, u = S / 260;
     var pp = G.player.root.position, k = src.width / W.MAPW, span = big ? W.MAPW : 95; // متر ظاهر في الخريطة
     var cx = big ? 0 : pp.x, cz = big ? 0 : pp.z, sc = S / span;
     mx.save(); mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S);
@@ -50,10 +56,18 @@
     var R = G.story.route;
     if (R && R.length > 1) {
       mx.lineCap = 'round'; mx.lineJoin = 'round';
-      mx.strokeStyle = 'rgba(0,0,0,.55)'; mx.lineWidth = big ? 6 : 8; mx.beginPath(); R.forEach(function (q, i) { var a = pt(q[0], q[1]); if (i) mx.lineTo(a[0], a[1]); else mx.moveTo(a[0], a[1]); }); mx.stroke();
-      mx.strokeStyle = '#ffd23a'; mx.lineWidth = big ? 3.5 : 5; mx.stroke();
+      mx.strokeStyle = 'rgba(0,0,0,.55)'; mx.lineWidth = (big ? 6 : 8) * u; mx.beginPath(); R.forEach(function (q, i) { var a = pt(q[0], q[1]); if (i) mx.lineTo(a[0], a[1]); else mx.moveTo(a[0], a[1]); }); mx.stroke();
+      mx.strokeStyle = '#ffd23a'; mx.lineWidth = (big ? 3.5 : 5) * u; mx.stroke();
     }
-    function dot(x, z, c, r) { var q = pt(x, z); q[0] = G.clamp(q[0], 6, S - 6); q[1] = G.clamp(q[1], 6, S - 6); mx.fillStyle = c; mx.beginPath(); mx.arc(q[0], q[1], r, 0, 7); mx.fill(); mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.stroke(); }
+    // أسامي الأماكن بحجم ثابت يتقري
+    mx.direction = 'rtl'; mx.textAlign = 'center'; mx.textBaseline = 'middle'; mx.font = 'bold ' + Math.round((big ? 11 : 12) * u) + 'px Cairo, sans-serif';
+    Object.keys(W.places).forEach(function (n) {
+      var pl = W.places[n]; if (!pl || !pl.name || n === 'stop' || n === 'sona' || pl.secret) return;
+      var q = pt(pl.x, pl.z); if (q[0] < -40 || q[1] < -20 || q[0] > S + 40 || q[1] > S + 20) return;
+      var tw = mx.measureText(pl.name).width + 8 * u;
+      mx.fillStyle = 'rgba(27,23,20,.82)'; mx.fillRect(q[0] - tw / 2, q[1] - 9 * u, tw, 18 * u); mx.fillStyle = '#ffcc29'; mx.fillText(pl.name, q[0], q[1] + u);
+    });
+    function dot(x, z, c, r) { r *= u; var q = pt(x, z); q[0] = G.clamp(q[0], 6 * u, S - 6 * u); q[1] = G.clamp(q[1], 6 * u, S - 6 * u); mx.fillStyle = c; mx.beginPath(); mx.arc(q[0], q[1], r, 0, 7); mx.fill(); mx.strokeStyle = '#000'; mx.lineWidth = 2 * u; mx.stroke(); }
     Object.keys(G.story.npcs).forEach(function (id) {
       var n = G.story.npcs[id]; if (!n.root.visible) return; var m = G.story.offerFor(id);
       if (m && !G.story.active && (!m.repeat || id === 'sona' || id === 'saqr')) dot(n.root.position.x, n.root.position.z, '#7affb0', 6);
@@ -64,7 +78,7 @@
     if (G.net && G.net.remotes) Object.keys(G.net.remotes).forEach(function (kk) { var r = G.net.remotes[kk]; dot(r.cur.x, r.cur.z, '#ff9de2', 5); });
     if (G.story.markerPos) dot(G.story.markerPos.x, G.story.markerPos.z, '#ffcc29', 7);
     var q = pt(pp.x, pp.z), yaw = G.veh.cur ? G.veh.cur.yaw : G.player.yaw;
-    mx.translate(q[0], q[1]); mx.rotate(-yaw + Math.PI);
+    mx.translate(q[0], q[1]); mx.rotate(-yaw + Math.PI); mx.scale(u, u);
     mx.fillStyle = '#fff'; mx.beginPath(); mx.moveTo(0, -9); mx.lineTo(6, 7); mx.lineTo(0, 3); mx.lineTo(-6, 7); mx.closePath(); mx.fill(); mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.stroke();
     mx.restore();
   };
@@ -139,7 +153,7 @@
   };
   U.garage = function () {
     var h = '<h2>جراج الأسطى جابر</h2><p>معاك ' + G.num(G.S.money) + ' ج</p><h3>للبيع</h3>';
-    ['bike', 'sport', 'tuktuk', 'car'].forEach(function (t) {
+    ['bike', 'sport', 'tuktuk', 'car', 'hatch'].forEach(function (t) {
       var T = G.VTYPES[t];
       h += '<div class="row"><div class="info">' + E(T.name) + '<small>أقصى سرعة ' + G.num(T.max * 4) + ' كيلو في الساعة</small></div><button data-a="buy" data-i="' + t + '"' + (G.S.money < T.price ? ' disabled' : '') + '>' + G.num(T.price) + ' ج</button></div>';
     });

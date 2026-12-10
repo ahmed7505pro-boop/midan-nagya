@@ -30,9 +30,9 @@ G.detectQuality = function () {
 };
 G.qualityLevel = function () { return G.settings.quality === 'auto' ? (G.autoQ || G.detectQuality()) : G.settings.quality; };
 G.Q = {
-  low: { pr: 0.6, shadows: false, far: 80, npcs: 6, traffic: 1 },
-  mid: { pr: 1.0, shadows: false, far: 130, npcs: 12, traffic: 2 },
-  high: { pr: 1.5, shadows: true, far: 190, npcs: 18, traffic: 3 }
+  low: { pr: 0.6, shadows: false, far: 80, npcs: 10, traffic: 1 },
+  mid: { pr: 1.0, shadows: false, far: 130, npcs: 16, traffic: 2 },
+  high: { pr: 1.5, shadows: true, far: 190, npcs: 22, traffic: 3 }
 };
 
 // ---------- حالة اللاعب والحفظ ----------
@@ -111,8 +111,20 @@ G.audio = (function () {
       siren = { o: o, l: l, g: g };
     } else if (!on && siren) { try { siren.o.stop(); siren.l.stop(); } catch (e) {} siren = null; }
   }
+  var amb = null;
+  function ambient(on) {
+    if (!ctx) return;
+    if (on && !amb) {
+      var n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0), last = 0;
+      for (var i = 0; i < n; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; }
+      var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = b; s.loop = true; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0.12;
+      s.connect(f); f.connect(g); g.connect(master); s.start(); amb = { s: s, g: g };
+    } else if (!on && amb) { try { amb.s.stop(); } catch (e) {} amb = null; }
+  }
+  function farHorn() { var f = G.pick([380, 420, 520, 640]); tone(f, 0.25, 'square', 0.025); tone(f * 1.26, 0.25, 'square', 0.018); }
   return {
-    init: init, setVol: setVol, engine: engine, siren: sirenOn,
+    init: init, setVol: setVol, engine: engine, siren: sirenOn, ambient: ambient, farHorn: farHorn,
     hit: function () { noise(0.18, 0.5, 700); tone(140, 0.15, 'square', 0.15, 60); },
     swing: function () { noise(0.12, 0.15, 2500); },
     coin: function () { tone(880, 0.08, 'square', 0.12); setTimeout(function () { tone(1320, 0.12, 'square', 0.12); }, 80); },
