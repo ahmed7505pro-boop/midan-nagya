@@ -1,0 +1,424 @@
+// main.js — التشغيل: الرسم، القائمة، المشهد الافتتاحي، التحكم في البطل، الكاميرا، الشرطة، الحلقة الرئيسية
+'use strict';
+(function () {
+  var $ = G.$, I = G.input;
+  var game = G.game = { mode: 'load', ownedOut: -1 };
+  var renderer, scene, camera, clock = new THREE.Clock();
+  var camYaw = 0, camPitch = 0.35, camDragT = 0, camDist = 5;
+  G.time = 0;
+
+  // ---------- تجهيز الرسم ----------
+  function initGL() {
+    renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: false, powerPreference: 'high-performance' });
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    scene = G.scene = new THREE.Scene();
+    camera = G.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 200);
+    window.addEventListener('resize', resize); resize();
+  }
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  game.applyQuality = function () {
+    var q = G.Q[G.qualityLevel()];
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pr));
+    var sh = q.shadows;
+    if (renderer.shadowMap.enabled !== sh) {
+      renderer.shadowMap.enabled = sh;
+      scene.traverse(function (o) { if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach(function (m) { m.needsUpdate = true; }); } });
+    }
+    G.world.sun.castShadow = sh;
+    scene.fog.far = q.far; scene.fog.near = q.far * 0.3; camera.far = q.far + 10; camera.updateProjectionMatrix();
+    resize();
+    if (game.mode === 'play' || game.mode === 'intro') populate();
+  };
+  function populate() {
+    var q = G.Q[G.qualityLevel()], A = G.actors;
+    var res = A.list.filter(function (a) { return a.kind === 'resident'; });
+    for (var i = res.length; i < q.npcs; i++) A.spawnResident();
+    for (var j = q.npcs; j < res.length; j++) res[j].remove();
+    var tr = G.veh.list.filter(function (v) { return Array.isArray(v.ai); });
+    if (tr.length < q.traffic * 2) G.veh.spawnTraffic(q.traffic * 2 - tr.length);
+    for (var k = q.traffic * 2; k < tr.length; k++) tr[k].remove();
+  }
+
+  // ---------- العالم الثابت ----------
+  var prison = null, gate = null;
+  function buildPrison() {
+    var g = new THREE.Group(); prison = g; g.position.set(0, 0, -300);
+    var BOX = G.world.BOX;
+    function b(w, h, d, x, y, z, m) { var o = new THREE.Mesh(BOX, G.mat(m, m)); o.scale.set(w, h, d); o.position.set(x, y, z); g.add(o); return o; }
+    b(80, 0.1, 60, 0, -0.05, 0, '#9c9483');
+    b(30, 7, 1.2, -18, 3.5, -2, '#8a8478'); b(30, 7, 1.2, 18, 3.5, -2, '#8a8478');
+    b(6.5, 1.2, 1.4, 0, 6.4, -2, '#6f6a60');
+    gate = b(6, 5.6, 0.3, 0, 2.8, -2, '#3b3b40');
+    b(3, 12, 3, -12, 6, -6, '#7d776b'); b(4, 2.5, 4, -12, 13, -6, '#5d584f');
+    for (var i = 0; i < 12; i++) b(0.15, 1, 0.15, -30 + i * 5, 7.5, -2, '#333');
+    b(32, 0.06, 4, 0, 0.03, 10, '#4b4a4f');
+    var s = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.5), new THREE.MeshBasicMaterial({ map: G.world.textTex('السجن العمومي', '#e8e2cf', '#1b1714') }));
+    s.position.set(0, 7.6, -1.25); g.add(s);
+    scene.add(g);
+  }
+  function spawnParked() {
+    var V = G.veh;
+    V.spawn({ type: 'tuktuk', x: 48, z: 16, yaw: Math.PI / 2, tag: 'reda', friendly: true, color: '#1f8a83' });
+    V.spawn({ type: 'tuktuk', x: 51, z: 24, yaw: Math.PI / 2 });
+    V.spawn({ type: 'tuktuk', x: 51, z: 30, yaw: Math.PI / 2 });
+    V.spawn({ type: 'car', x: -12, z: 64.5, yaw: Math.PI / 2 });
+    V.spawn({ type: 'bike', x: -10, z: -8, yaw: 0.3 });
+    V.spawn({ type: 'car', x: 40, z: -64.5, yaw: -Math.PI / 2 });
+    V.spawn({ type: 'bus', x: -3, z: -104, yaw: 0 });
+  }
+  function spawnPatrol() {
+    G.actors.spawnPolice(-62, -30, false); G.actors.spawnPolice(-62, -18, false); G.actors.spawnPolice(-8, 8, false);
+  }
+
+  // ---------- البطل ----------
+  function makePlayer() {
+    var c = G.S.clothes;
+    var P = new G.actors.Actor({ kind: 'player', x: G.S.pos[0], z: G.S.pos[2], hp: 100, look: { shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: '#b07a50', hair: '#1b1410' } });
+    P.hp = G.S.hp || 100; P.r = 0.36;
+    P.onKO = function () { P.koWait = 2.5; };
+    P.onHit = function () { P.lastHurt = G.time; };
+    G.player = P; game.equip(G.S.equipped);
+  }
+  game.refreshLook = function () {
+    var P = G.player, old = P.model, c = G.S.clothes;
+    var m = G.actors.makeModel({ shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: '#b07a50', hair: '#1b1410' });
+    m.position.copy(old.position); scene.remove(old); scene.add(m);
+    P.model = P.root = m; m.userData.wType = 'x'; G.actors.setWeapon(m, G.S.equipped);
+  };
+  game.equip = function (k) {
+    if (G.S.weapons.indexOf(k) < 0) k = 'fist';
+    G.S.equipped = k; G.player.weapon = k; G.actors.setWeapon(G.player.model, k);
+  };
+
+  // ---------- الشرطة والمخالفات ----------
+  var lostT = 0, bustT = 0;
+  game.setWanted = function (lv) {
+    lv = G.clamp(lv, 0, 5); var prev = G.S.wantedLv; G.S.wantedLv = lv; lostT = 0;
+    if (lv > prev) {
+      var need = Math.min(1 + lv, 5), have = G.actors.list.filter(function (a) { return a.kind === 'police' && a.extra && !a.ko(); }).length;
+      var pp = G.player.root.position;
+      for (var i = have; i < need; i++) {
+        var a = Math.random() * 6.28, x = pp.x + Math.cos(a) * 32, z = pp.z + Math.sin(a) * 32, n = 0;
+        while ((G.world.inside(x, z) || Math.abs(x) > 115 || Math.abs(z) > 115) && n++ < 20) { a += 0.4; x = pp.x + Math.cos(a) * 32; z = pp.z + Math.sin(a) * 32; }
+        var p = G.actors.spawnPolice(x, z, true); p.extra = true;
+      }
+    }
+    if (lv === 0) { G.actors.list.slice().forEach(function (a) { if (a.kind === 'police' && a.extra) a.remove(); }); G.audio.siren(false); }
+    else G.audio.siren(true);
+    G.veh.updatePolice(lv);
+  };
+  game.crime = function (n, msg) {
+    if (G.S.wantedLv === 0 && msg) G.ui.toast(msg + ' — الحكومة ورا منك!');
+    game.setWanted(G.S.wantedLv + n);
+  };
+  function policeUpdate(dt) {
+    var lv = G.S.wantedLv; if (!lv) { bustT = 0; return; }
+    var P = G.player, pp = P.root.position, near = 999;
+    G.actors.list.forEach(function (a) { if (a.kind === 'police' && !a.ko()) near = Math.min(near, G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z)); });
+    G.veh.policeCars.forEach(function (v) { near = Math.min(near, G.dist2(v.root.position.x, v.root.position.z, pp.x, pp.z) - 1.5); });
+    var v = G.veh.cur, slow = !v || Math.abs(v.speed) < 2;
+    if (!P.ko() && slow && near < (v ? 3.5 : 1.4)) { bustT += dt; if (bustT > (v ? 2 : 1.3)) return game.busted(); }
+    else bustT = Math.max(0, bustT - dt);
+    if (near > 38) { lostT += dt; if (lostT > 12) { lostT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تتوه منك' : 'تهت منهم! الحكومة سابتك'); } }
+    else lostT = 0;
+  }
+  game.busted = function () {
+    if (game.mode !== 'play') return;
+    G.story.fail('اتمسكت!', true);
+    var lost = Math.floor(G.S.money * 0.2), w = G.S.equipped, lostW = '';
+    G.S.money -= lost;
+    if (w !== 'fist') { G.S.weapons.splice(G.S.weapons.indexOf(w), 1); lostW = ' و' + G.WEAP[w].name; game.equip('fist'); }
+    G.S.rep = Math.max(0, G.S.rep - 3);
+    respawn(G.world.places.police.spawn, 'اتمسكت!', 'الحكومة خدت ' + G.num(lost) + ' ج' + lostW + '.. وطلعت بكفالة');
+  };
+  function playerKO() {
+    if (G.player.lastHitPvp) { G.player.lastHitPvp = false; G.player.wake(); G.player.hp = 60; G.ui.toast('صاحبك دوّخك! قوم كمّل'); return; }
+    G.story.fail('وقعت ودُخت', true);
+    var lost = Math.floor(G.S.money * 0.1); G.S.money -= lost;
+    respawn({ x: -26, z: 73 }, 'دُخت ووقعت...', 'صحيت في البيت وضاع منك ' + G.num(lost) + ' ج');
+  }
+  function respawn(p, title, msg) {
+    game.mode = 'fade';
+    if (G.veh.cur) game.exitVehicle(true);
+    G.ui.fade(true);
+    setTimeout(function () {
+      game.setWanted(0);
+      var P = G.player; if (P.ko()) P.wake(); P.hp = 100;
+      P.root.position.set(p.x, 0, p.z); P.knock = null;
+      G.actors.clearKind('gang');
+      G.ui.big(title, 2500); G.ui.toast(msg, 4000);
+      G.ui.fade(false); game.mode = 'play'; G.save(true);
+    }, 1100);
+  }
+
+  // ---------- المركبات ----------
+  game.enterVehicle = function (v) {
+    var P = G.player;
+    if (Array.isArray(v.ai)) {
+      if (v.aiDriver) { v.root.remove(v.aiDriver); v.aiDriver = null; }
+      var r = G.actors.spawnResident(); r.root.position.set(v.root.position.x + 2, 0, v.root.position.z); r.fleeT = 8;
+      v.ai = null; game.crime(1, 'خطفت ' + v.T.name + '!');
+    } else if (!v.owned && !v.friendly && !v.tag) { game.crime(1, 'سرقت ' + v.T.name + '!'); v.friendly = true; }
+    G.veh.cur = v; P.inVeh = v; P.speed = 0; P.seatY = v.T.seatY;
+    P.model.visible = v.T.show;
+    camDragT = 0; camYaw = v.yaw;
+    G.audio.engine(true, 0, v.type);
+  };
+  game.exitVehicle = function (force) {
+    var v = G.veh.cur, P = G.player; if (!v) return;
+    if (!force && Math.abs(v.speed) > 8) { G.ui.toast('هدّي السرعة الأول'); return; }
+    G.veh.cur = null; P.inVeh = null; P.model.visible = true;
+    var side = -(v.T.r + 0.9), x = v.root.position.x + Math.cos(v.yaw) * side, z = v.root.position.z - Math.sin(v.yaw) * side;
+    var c = G.world.collide(x, z, P.r); P.root.position.set(c.x, 0, c.z);
+    P.model.userData.body.position.y = 0; P.model.userData.lp.rotation.x = P.model.userData.rp.rotation.x = 0;
+    G.audio.engine(false);
+  };
+  var ownedVeh = null;
+  game.takeOut = function (i) {
+    var o = G.S.vehicles[i]; if (!o) return;
+    if (ownedVeh) { if (G.veh.cur === ownedVeh) game.exitVehicle(true); ownedVeh.remove(); }
+    var sp = G.world.places.garage.spawn;
+    ownedVeh = G.veh.spawn({ type: o.type, x: sp.x, z: sp.z, yaw: 0, owned: true, color: o.color });
+    game.ownedOut = i; G.ui.toast(G.VTYPES[o.type].name + ' مستنيك قدام الجراج');
+  };
+
+  // ---------- التفاعل ----------
+  var intTarget = null, intT = 0;
+  function findInteract() {
+    var P = G.player, pp = P.root.position;
+    if (G.veh.cur) return { k: 'exit', label: 'انزل' };
+    var best = null, bd = 2.8;
+    Object.keys(G.story.npcs).forEach(function (id) {
+      var n = G.story.npcs[id]; if (!n.root.visible) return;
+      var d = G.dist2(n.root.position.x, n.root.position.z, pp.x, pp.z); if (d < bd) { bd = d; best = n; }
+    });
+    if (best) {
+      var st = G.story.cur(), m = G.story.offerFor(best.id);
+      var lab = (st && st.t === 'talk' && st.npc === best.id) || m ? 'كلّم' : best.shop ? 'اشتري' : 'كلّم';
+      return { k: 'npc', n: best, label: lab };
+    }
+    if (G.dist2(pp.x, pp.z, -29.5, 77) < 2.4) return { k: 'bed', label: 'نام' };
+    var v = G.veh.nearest(pp.x, pp.z, 2.6);
+    if (v) return { k: 'veh', v: v, label: 'اركب' };
+    return null;
+  }
+  function doInteract(t) {
+    if (!t) return;
+    if (t.k === 'exit') game.exitVehicle();
+    else if (t.k === 'npc') G.story.talkTo(t.n);
+    else if (t.k === 'veh') game.enterVehicle(t.v);
+    else if (t.k === 'bed') sleep();
+  }
+  function sleep() {
+    if (G.S.wantedLv) { G.ui.toast('مش هتعرف تنام والحكومة وراك'); return; }
+    game.mode = 'fade'; G.ui.fade(true);
+    setTimeout(function () {
+      var h = G.S.time; G.S.time = (h >= 18 || h < 6) ? 7 : (h + 4) % 24;
+      G.player.hp = 100; G.save(true); G.ui.fade(false); game.mode = 'play';
+      G.ui.big('نمت وارتحت', 1800); G.ui.toast('اتحفظت اللعبة');
+    }, 1100);
+  }
+
+  // ---------- تحديث البطل ----------
+  function updatePlayer(dt) {
+    var P = G.player, mv = G.readMove(), v = G.veh.cur;
+    if (P.ko()) {
+      P.animate(dt); P.koWait -= dt;
+      if (P.koWait <= 0 && game.mode === 'play') { P.koWait = 99; playerKO(); }
+      I.atk = I.int = I.horn = false; return;
+    }
+    if (v) {
+      v.physics(dt, -mv.y, mv.x);
+      var p = v.root.position, back = v.type === 'bike' || v.type === 'sport' ? -0.15 : v.type === 'tuktuk' ? 0.55 : 0.3;
+      P.root.position.set(p.x + Math.sin(v.yaw) * back, 0, p.z + Math.cos(v.yaw) * back); P.yaw = v.yaw;
+      P.root.rotation.z = v.root.rotation.z;
+      G.audio.engine(true, Math.abs(v.speed) / v.T.max, v.type);
+      if (I.horn) { G.audio.horn(v.type); I.horn = false; }
+    } else {
+      P.root.rotation.z = 0;
+      var fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
+      var dx = fx * -mv.y + rx * mv.x, dz = fz * -mv.y + rz * mv.x, l = Math.sqrt(dx * dx + dz * dz);
+      if (l > 0.15) {
+        var sp = (I.run ? 6.5 : 3.3) * Math.min(1, l);
+        P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
+        P.move(dx / l * sp * dt, dz / l * sp * dt); P.speed = sp;
+      } else P.speed = 0;
+      if (I.atk) P.attack();
+      if (I.horn) { I.horn = false; }
+      if (G.time - (P.lastHurt || -99) > 6 && P.hp < 100) P.hp = Math.min(100, P.hp + dt * 1.5);
+    }
+    I.atk = false;
+    P.animate(dt);
+    // زرار التفاعل
+    intT -= dt;
+    if (intT <= 0) {
+      intT = 0.15; intTarget = findInteract();
+      var b = $('bInt'), lab = intTarget ? intTarget.label : 'تفاعل';
+      if (b.textContent !== lab) b.textContent = lab; b.classList.toggle('dim', !intTarget);
+      $('bHorn').classList.toggle('hide', !v); $('bAtk').classList.toggle('hide', !!v);
+    }
+    if (I.int) { I.int = false; doInteract(intTarget); intT = 0; }
+  }
+
+  // ---------- الكاميرا ----------
+  var camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(), camInit = false;
+  function updateCamera(dt) {
+    var s = G.settings.sens || 1;
+    if (I.camDX || I.camDY) { camYaw -= I.camDX * 0.006 * s; camPitch = G.clamp(camPitch + I.camDY * 0.004 * s, 0.05, 1.1); camDragT = 1.5; }
+    I.camDX = I.camDY = 0;
+    var P = G.player, v = G.veh.cur, p = P.root.position;
+    camDragT -= dt;
+    if (v && camDragT <= 0 && Math.abs(v.speed) > 1) camYaw = G.angLerp(camYaw, v.speed >= 0 ? v.yaw : v.yaw, Math.min(1, dt * 3));
+    camDist = G.lerp(camDist, v ? (v.type === 'bus' ? 10 : 7.5) : 4.8, dt * 3);
+    camTgt.set(p.x, (v ? 1.6 : 1.5), p.z);
+    var d = camDist;
+    // ماتدخلش الكاميرا جوه المباني
+    for (var k = 0.6; k < camDist; k += 0.4) {
+      var cx = p.x - Math.sin(camYaw) * Math.cos(camPitch) * k, cz = p.z - Math.cos(camYaw) * Math.cos(camPitch) * k;
+      if (G.world.inside(cx, cz)) { d = Math.max(0.8, k - 0.4); break; }
+    }
+    var want = new THREE.Vector3(p.x - Math.sin(camYaw) * Math.cos(camPitch) * d, 1.5 + Math.sin(camPitch) * d, p.z - Math.cos(camYaw) * Math.cos(camPitch) * d);
+    if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * 10));
+    camera.position.copy(camPos); camera.lookAt(camTgt);
+  }
+
+  // ---------- المشهد الافتتاحي ----------
+  var intro = null;
+  function startIntro() {
+    game.mode = 'intro'; $('hud').classList.add('hide'); $('skip').classList.remove('hide');
+    var P = G.player; P.root.position.set(0, 0, -305); P.yaw = 0; P.model.visible = true;
+    intro = { t: 0, stage: 0 }; G.S.time = 9;
+    G.ui.fade(true); setTimeout(function () { G.ui.fade(false); }, 300);
+  }
+  function updateIntro(dt) {
+    var t = (intro.t += dt), P = G.player;
+    if (intro.stage === 0) {
+      camera.position.set(-5 + t * 0.4, 2.2, -290); camera.lookAt(0, 3, -302);
+      if (t > 1.5 && t < 3.5) gate.position.x = Math.min(6.2, (t - 1.5) * 3.2);
+      if (t > 3) { P.speed = 2.2; P.root.position.z = Math.min(-292, -305 + (t - 3) * 2.2); P.yaw = 0; }
+      P.animate(dt);
+      if (t > 4 && !intro.said) { intro.said = true; G.ui.toast('خلاص.. خلّصت مدتي', 2500); }
+      if (t > 7.5) { intro.stage = 1; G.ui.fade(true); }
+    } else if (intro.stage === 1 && t > 8.6) {
+      intro.stage = 2; P.root.position.set(G.world.places.stop.x, 0, G.world.places.stop.z); P.yaw = 0; camYaw = 0; camPitch = 0.3; camInit = false; P.speed = 0;
+      G.ui.big('رجعت يا ابن المنطقة...', 3000);
+    } else if (intro.stage === 2) {
+      updateCamera(dt); P.animate(dt);
+      if (t > 10.2) { G.ui.fade(false); }
+      if (t > 12) endIntro();
+    }
+  }
+  function endIntro() {
+    if (!intro) return; intro = null;
+    gate.position.x = 0;
+    var P = G.player; if (P.root.position.z < -150) { P.root.position.set(G.world.places.stop.x, 0, G.world.places.stop.z); P.yaw = 0; camYaw = 0; camInit = false; }
+    G.ui.fade(false); $('skip').classList.add('hide'); $('hud').classList.remove('hide');
+    G.S.introDone = true; game.mode = 'play';
+    G.story.start(G.story.byId('m1'));
+    G.save(true);
+  }
+  $('skip').onclick = function () { if (intro) { intro.stage = 2; endIntro(); } };
+
+  // ---------- القائمة والبداية ----------
+  function showMenu() {
+    game.mode = 'menu'; $('menu').classList.remove('hide'); $('hud').classList.add('hide');
+    $('mCont').classList.toggle('hide', !G.hasSave());
+    $('mNew').textContent = 'لعبة جديدة';
+  }
+  game.toMenu = function () {
+    G.story.fail('', true); if (G.veh.cur) game.exitVehicle(true); game.setWanted(0);
+    G.audio.engine(false); showMenu();
+  };
+  function begin(fresh) {
+    G.audio.init();
+    if (fresh) { G.S = G.newState(); G.store.del('midan_save_v1'); } else G.load();
+    resetWorld();
+    $('menu').classList.add('hide');
+    if (!G.S.introDone) startIntro();
+    else { game.mode = 'play'; $('hud').classList.remove('hide'); G.ui.big('ميدان نجيّة', 1500); camInit = false; camYaw = G.player.yaw; }
+    fpsT = 0; fpsN = 0; fpsChecked = false;
+  }
+  function resetWorld() {
+    G.story.cleanupAll(); G.story.active = null;
+    if (G.player) G.player.remove();
+    G.actors.list.slice().forEach(function (a) { if (a.kind !== 'friend') a.remove(); });
+    G.veh.list.slice().forEach(function (v) { v.remove(); }); G.veh.policeCars = []; G.veh.cur = null; ownedVeh = null; game.ownedOut = -1;
+    makePlayer(); spawnParked(); spawnPatrol(); populate();
+    G.S.wantedLv = 0; G.audio.siren(false);
+  }
+  $('mCont').onclick = function () { begin(false); };
+  $('mNew').onclick = function () {
+    if (G.hasSave() && this.textContent !== 'متأكد؟ هيمسح القديم') { this.textContent = 'متأكد؟ هيمسح القديم'; return; }
+    begin(true);
+  };
+  $('mSet').onclick = function () { G.ui.settings(); };
+  $('mNet').onclick = function () { G.audio.init(); G.ui.netMenu(); };
+
+  // زرار الرجوع في أندرويد
+  G.renderInfo = function () { return renderer.info.render; };
+  window.onAndroidBack = function () {
+    if (!$('modal').classList.contains('hide')) { G.ui.close(); return true; }
+    if (!$('dlg').classList.contains('hide')) return true;
+    if (game.mode === 'play') { G.ui.pause(); return true; }
+    return false;
+  };
+  document.addEventListener('visibilitychange', function () { if (document.hidden && game.mode === 'play') { G.save(true); if (!G.ui.open) G.ui.pause(); } });
+
+  // ---------- الحلقة ----------
+  var fpsT = 0, fpsN = 0, fpsChecked = false, menuA = 0, hudT = 0;
+  function loop() {
+    requestAnimationFrame(loop);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    G.time += dt;
+    var paused = G.ui.open || game.mode === 'fade';
+    if (game.mode === 'menu' || game.mode === 'load') {
+      menuA += dt * 0.08;
+      camera.position.set(Math.sin(menuA) * 38, 16, Math.cos(menuA) * 38); camera.lookAt(0, 2, 0);
+      G.world.setTime(16.3, scene, { x: 0, z: 0 });
+    } else if (game.mode === 'intro') {
+      updateIntro(dt); G.world.setTime(9, scene, G.player.root.position);
+      G.actors.update(dt); G.veh.update(dt);
+    } else {
+      if (!paused) {
+        G.S.time = (G.S.time + dt * 24 / 600) % 24;
+        updatePlayer(dt); G.actors.update(dt); G.veh.update(dt); G.story.update(dt); policeUpdate(dt);
+        G.actors.updateFx(dt);
+      } else if (G.veh.cur) G.audio.engine(true, 0, G.veh.cur.type);
+      updateCamera(paused ? 0 : dt);
+      G.world.setTime(G.S.time, scene, G.player.root.position);
+      hudT -= dt; if (hudT <= 0) { hudT = 0.1; G.ui.hud(); G.ui.mini(); }
+      G.S.hp = G.player.hp;
+      // تخفيف الجرافيك تلقائيًا لو الجهاز تقيل
+      if (!fpsChecked && G.settings.quality === 'auto') {
+        fpsT += dt; fpsN++;
+        if (fpsT > 5) {
+          var fps = fpsN / fpsT; fpsChecked = true;
+          var lv = G.qualityLevel();
+          if (fps < 26 && lv !== 'low') { G.autoQ = lv === 'high' ? 'mid' : 'low'; game.applyQuality(); G.ui.toast('خففت الجرافيك عشان اللعبة تبقى أسلس'); fpsChecked = false; fpsT = 0; fpsN = 0; }
+        }
+      }
+    }
+    if (G.net) G.net.update(dt);
+    renderer.render(scene, camera);
+  }
+
+  // ---------- التشغيل ----------
+  function boot() {
+    initGL();
+    G.world.setupLights(scene);
+    G.world.build(scene);
+    buildPrison();
+    G.story.spawnNpcs();
+    G.setupInput(); G.ui.bind();
+    game.applyQuality();
+    $('load').classList.add('hide');
+    showMenu();
+    loop();
+  }
+  window.addEventListener('error', function (e) { var l = $('loadTxt'); if (l && !$('load').classList.contains('hide')) l.textContent = 'حصلت مشكلة: ' + e.message; });
+  var fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('72px Lalezar'), document.fonts.load('bold 34px Cairo'), document.fonts.load('15px Cairo')]) : Promise.resolve();
+  Promise.race([fontsReady, new Promise(function (r) { setTimeout(r, 2500); })]).then(function () { setTimeout(boot, 30); });
+})();

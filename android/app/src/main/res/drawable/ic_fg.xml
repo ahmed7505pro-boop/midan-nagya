@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- أيقونة: عمارة شعبية بشبابيك منورة ونجمة صفرا -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#B9603F" android:pathData="M30,40h48v40h-48z"/>
+    <path android:fillColor="#D8C39D" android:pathData="M54,30h20v50h-20z"/>
+    <path android:fillColor="#FFCC29" android:pathData="M35,47h8v8h-8z M47,47h3v8h-3z M35,62h8v8h-8z M59,37h10v8h-10z M59,52h10v8h-10z M59,66h10v8h-10z"/>
+    <path android:fillColor="#5A3C2C" android:pathData="M32,34h2v6h-2z M38,33h2v7h-2z M44,35h2v5h-2z"/>
+    <path android:fillColor="#1B1714" android:pathData="M26,80h56v4h-56z"/>
+</vector>

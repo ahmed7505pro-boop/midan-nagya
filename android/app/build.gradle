@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.midan.nagya'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.midan.nagya'
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    // مفتاح توقيع ثابت: عشان التحديثات تتسطب فوق النسخة القديمة من غير ما تمسحها
+    signingConfigs {
+        midan {
+            storeFile file('midan.keystore')
+            storePassword 'midan2026'
+            keyAlias 'midan'
+            keyPassword 'midan2026'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.midan
+        }
+        debug {
+            signingConfig signingConfigs.midan
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // ملفات اللعبة مضغوطة جوه الـ APK ماعدا الخطوط المضغوطة أصلًا
+    androidResources {
+        noCompress 'woff2'
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.9.0'
+}

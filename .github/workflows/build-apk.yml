@@ -1,0 +1,57 @@
+# بيبني ملف APK للعبة ميدان نجيّة على سيرفرات GitHub مجانًا
+# وبيحطه في صفحة Releases عشان تنزله من الموبايل على طول
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # لو رفعت المشروع كملف مضغوط واحد، بنفكه الأول
+      - name: Unzip project if uploaded as zip
+        run: |
+          if [ ! -d android ] && ls *.zip >/dev/null 2>&1; then
+            unzip -o -q "$(ls *.zip | head -n 1)"
+          fi
+          if [ ! -d android ] && [ -d midan-nagya/android ]; then
+            mv midan-nagya/android ./android
+          fi
+          ls -la android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.5'
+
+      - name: Build release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk midan-nagya.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: midan-nagya-apk
+          path: midan-nagya.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: ميدان نجيّة - نسخة ${{ github.run_number }}
+          files: midan-nagya.apk

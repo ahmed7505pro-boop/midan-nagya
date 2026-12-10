@@ -1,0 +1,172 @@
+// net.js — اللعب مع الأصحاب أونلاين (لحد ٨ لاعبين) عن طريق PeerJS
+'use strict';
+(function () {
+  var N = G.net = { remotes: {} };
+  var PREFIX = 'midan-nagya-v1-', peer = null, isHost = false, code = '', conns = {}, hostConn = null, states = {}, myId = '', sendT = 0, st = '';
+  var MAX = 8;
+  N.status = function () { return st; };
+  var opened = false;
+  N.active = function () { return !!peer && opened && (isHost || !!hostConn); };
+  function opts() { return Object.assign({ debug: 0 }, window.MIDAN_PEER || {}); }
+
+  function ar(t) { return String(t).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
+  function setStatus(t) { t = ar(t); st = t; G.ui.netMsg(t); renderList(); }
+  function renderList() {
+    var el = G.$('players'); if (!el) return;
+    if (!N.active()) { el.textContent = ''; return; }
+    var names = [G.settings.name || 'إنت'];
+    Object.keys(N.remotes).forEach(function (k) { names.push(N.remotes[k].name || 'لاعب'); });
+    el.textContent = ar('الأوضة ' + code + ' — ' + names.length + '/' + MAX + ': ') + names.join('، ');
+  }
+  function noLib() { if (typeof Peer === 'undefined') { setStatus('مكتبة الاتصال مش موجودة'); return true; } return false; }
+
+  N.host = function () {
+    if (noLib()) return; N.leave();
+    code = String(Math.floor(1000 + Math.random() * 9000));
+    isHost = true; setStatus('بعمل الأوضة...');
+    try { peer = new Peer(PREFIX + code, opts()); } catch (e) { setStatus('معرفتش أعمل أوضة'); return; }
+    peer.on('open', function (id) { myId = id; opened = true; setStatus('الأوضة جاهزة! الكود: ' + code.split('').map(function (d) { return G.num(+d); }).join('') + ' — ابعته لصحابك'); });
+    peer.on('connection', function (c) {
+      c.on('open', function () {
+        if (Object.keys(conns).length >= MAX - 1) { c.send({ t: 'full' }); setTimeout(function () { c.close(); }, 400); return; }
+        conns[c.peer] = c; G.ui.toast('واحد صاحبك دخل الأوضة');
+      });
+      c.on('data', function (m) { onHostData(c, m); });
+      c.on('close', function () { delete conns[c.peer]; delete states[c.peer]; dropRemote(c.peer); });
+    });
+    peer.on('error', function (e) {
+      if (e.type === 'unavailable-id') { N.host(); return; }
+      opened = false; renderList();
+      setStatus(e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' ? 'مفيش نت أو سيرفر الاتصال مش متاح' : 'حصلت مشكلة في الاتصال');
+    });
+  };
+  N.join = function (c) {
+    if (noLib()) return; N.leave();
+    code = c; isHost = false; setStatus('بدخل الأوضة ' + c + '...');
+    try { peer = new Peer(opts()); } catch (e) { setStatus('معرفتش أتصل'); return; }
+    peer.on('open', function (id) {
+      myId = id; opened = true;
+      var hc = peer.connect(PREFIX + c, { serialization: 'json', reliable: false });
+      hc.on('open', function () { hostConn = hc; setStatus('دخلت الأوضة ' + c); G.ui.toast('دخلت أوضة صحابك'); });
+      hc.on('data', onClientData);
+      hc.on('close', function () { hostConn = null; clearRemotes(); setStatus('الأوضة اتقفلت'); });
+      setTimeout(function () { if (!hostConn && peer) setStatus('مش لاقي الأوضة دي.. اتأكد من الكود'); }, 9000);
+    });
+    peer.on('error', function (e) {
+      setStatus(e.type === 'peer-unavailable' ? 'مش لاقي الأوضة دي.. اتأكد من الكود' : e.type === 'network' || e.type === 'server-error' ? 'مفيش نت أو سيرفر الاتصال مش متاح' : 'حصلت مشكلة في الاتصال');
+    });
+  };
+  N.leave = function () {
+    if (peer) { try { peer.destroy(); } catch (e) {} }
+    peer = null; opened = false; hostConn = null; conns = {}; states = {}; isHost = false; st = ''; clearRemotes(); renderList();
+  };
+
+  function onHostData(c, m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 's' && m.s) states[c.peer] = clean(m.s);
+    else if (m.t === 'hit') {
+      if (m.to === myId) receiveHit(m);
+      else if (conns[m.to]) conns[m.to].send(m);
+    }
+  }
+  function onClientData(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'full') { setStatus('الأوضة مليانة (٨ لاعبين)'); N.leave(); return; }
+    if (m.t === 'all' && m.l) {
+      var seen = {};
+      Object.keys(m.l).forEach(function (id) { if (id === myId) return; seen[id] = 1; applyState(id, clean(m.l[id])); });
+      Object.keys(N.remotes).forEach(function (id) { if (!seen[id]) dropRemote(id); });
+    }
+    if (m.t === 'hit' && m.to === myId) receiveHit(m);
+  }
+  // البيانات الجاية من الناس تانيين: نقبل أرقام ونصوص قصيرة بس
+  function num(v, d) { v = +v; return isFinite(v) ? v : d; }
+  function str(v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }
+  function col(v) { return /^#[0-9a-fA-F]{6}$/.test(v) ? v : ''; }
+  function clean(s) {
+    return {
+      n: str(s.n, 14), x: G.clamp(num(s.x, 0), -120, 120), z: G.clamp(num(s.z, 0), -120, 120), r: num(s.r, 0), v: G.VTYPES[s.v] ? s.v : '', vr: num(s.vr, 0),
+      sp: G.clamp(num(s.sp, 0), 0, 40), a: num(s.a, 0), k: !!s.k, sh: col(s.sh) || '#3d6fb6', pa: col(s.pa) || '#2b2b33', cp: col(s.cp), w: G.WEAP[s.w] ? s.w : 'fist'
+    };
+  }
+  function myState() {
+    var P = G.player, p = P.root.position, v = G.veh.cur, c = G.S.clothes;
+    return { n: G.settings.name || 'ابن المنطقة', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), v: v ? v.type : '', vr: v ? +v.yaw.toFixed(2) : 0, sp: +(v ? Math.abs(v.speed) : P.speed).toFixed(1), a: P.atkCount || 0, k: P.ko(), sh: c.shirt, pa: c.pants, cp: c.cap, w: G.S.equipped };
+  }
+
+  function applyState(id, s) {
+    var r = N.remotes[id];
+    var look = s.sh + s.pa + s.cp;
+    if (r && r.look !== look) { G.scene.remove(r.root); r = null; delete N.remotes[id]; }
+    if (!r) {
+      var root = new THREE.Group(), m = G.actors.makeModel({ shirt: s.sh, pants: s.pa, cap: s.cp || undefined });
+      root.add(m); var lbl = G.actors.label(s.n || 'لاعب', '#ff9de2'); m.add(lbl);
+      G.scene.add(root);
+      r = N.remotes[id] = { root: root, m: m, look: look, cur: { x: s.x, z: s.z, r: s.r }, name: s.n, vModel: null, vType: '', a: s.a, walkT: 0 };
+      renderList();
+    }
+    r.tgt = s; r.name = s.n;
+    if (s.w !== r.w) { G.actors.setWeapon(r.m, s.w); r.w = s.w; }
+    if (s.v !== r.vType) {
+      if (r.vModel) { r.root.remove(r.vModel); r.vModel = null; }
+      if (s.v) { r.vModel = G.veh.model(s.v); r.root.add(r.vModel); }
+      r.vType = s.v;
+    }
+    if (s.a !== r.a) { r.a = s.a; r.atkT = 0.3; }
+  }
+  function dropRemote(id) { var r = N.remotes[id]; if (r) { G.scene.remove(r.root); delete N.remotes[id]; renderList(); } }
+  function clearRemotes() { Object.keys(N.remotes).forEach(dropRemote); }
+
+  N.tryHit = function (p, fx, fz, W) {
+    if (!N.active() || G.veh.cur) return;
+    Object.keys(N.remotes).forEach(function (id) {
+      var r = N.remotes[id], dx = r.cur.x - p.x, dz = r.cur.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
+      if (!r.tgt || r.tgt.v || r.tgt.k || d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
+      var m = { t: 'hit', to: id, from: myId, d: Math.min(W.dmg * 0.6, 20), nx: dx / d, nz: dz / d };
+      if (isHost) { if (conns[id]) conns[id].send(m); } else if (hostConn) hostConn.send(m);
+      G.actors.popup('طاخ!', r.cur.x, 2.1, r.cur.z, '#ff9de2'); G.audio.hit();
+    });
+  };
+  function receiveHit(m) {
+    var d = G.clamp(num(m.d, 0), 0, 20), nx = G.clamp(num(m.nx, 0), -1, 1), nz = G.clamp(num(m.nz, 0), -1, 1);
+    if (G.veh.cur || G.player.ko()) return;
+    G.player.lastHitPvp = true; G.player.takeHit(d, nx, nz, null);
+  }
+
+  N.update = function (dt) {
+    if (!peer) return;
+    sendT -= dt;
+    if (sendT <= 0) {
+      sendT = 0.1;
+      var me = G.player && G.game.mode !== 'menu' ? myState() : null;
+      if (isHost) {
+        var l = {}; if (me) l[myId] = me; Object.keys(states).forEach(function (k) { l[k] = states[k]; });
+        Object.keys(conns).forEach(function (k) { try { conns[k].send({ t: 'all', l: l }); } catch (e) {} });
+        Object.keys(states).forEach(function (k) { applyState(k, states[k]); });
+        Object.keys(N.remotes).forEach(function (k) { if (!states[k]) dropRemote(k); });
+      } else if (hostConn && me) { try { hostConn.send({ t: 's', s: me }); } catch (e) {} }
+    }
+    // تنعيم الحركة
+    Object.keys(N.remotes).forEach(function (id) {
+      var r = N.remotes[id], t = r.tgt; if (!t) return;
+      var k = Math.min(1, dt * 10);
+      r.cur.x = G.lerp(r.cur.x, t.x, k); r.cur.z = G.lerp(r.cur.z, t.z, k);
+      r.root.position.set(r.cur.x, 0, r.cur.z);
+      var u = r.m.userData;
+      if (t.v) {
+        r.root.rotation.y = G.angLerp(r.root.rotation.y, t.vr, k); r.m.rotation.y = 0;
+        r.m.position.y = G.VTYPES[t.v].seatY; r.m.visible = G.VTYPES[t.v].show;
+        u.lp.rotation.x = u.rp.rotation.x = -1.3; u.la.rotation.x = u.ra.rotation.x = -1.1;
+      } else {
+        r.m.visible = true; r.m.position.y = 0; r.root.rotation.y = G.angLerp(r.root.rotation.y, t.r, k);
+        if (t.k) { u.body.rotation.x = -Math.PI / 2; u.body.position.y = 0.2; }
+        else {
+          u.body.rotation.x = 0;
+          if (t.sp > 0.3) { r.walkT += dt * (2.5 + t.sp * 1.6); var a = Math.sin(r.walkT) * Math.min(0.9, 0.25 + t.sp * 0.12); u.lp.rotation.x = a; u.rp.rotation.x = -a; u.la.rotation.x = -a * 0.8; u.ra.rotation.x = a * 0.8; }
+          else { u.lp.rotation.x = u.rp.rotation.x = u.la.rotation.x = 0; u.ra.rotation.x *= 0.8; }
+          if (r.atkT > 0) { r.atkT -= dt; u.ra.rotation.x = -2.6 + (1 - r.atkT / 0.3) * 3.2; }
+        }
+      }
+    });
+  };
+})();

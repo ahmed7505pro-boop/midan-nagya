@@ -1,0 +1,280 @@
+// ui.js — الواجهة: العدادات، الحوار، المحلات، القوائم، الخريطة المصغرة
+'use strict';
+(function () {
+  var U = G.ui = {}, $ = G.$, E = G.esc;
+  var acts = {};
+  U.open = false;
+
+  // ---------- عام ----------
+  var toastT = null;
+  U.toast = function (t, ms) {
+    var el = $('toast'); el.textContent = t || ''; el.style.opacity = 1;
+    clearTimeout(toastT); toastT = setTimeout(function () { el.style.opacity = 0; }, ms || 2200);
+  };
+  var bigT = null;
+  U.big = function (t, ms) {
+    var el = $('big'); el.textContent = t; el.classList.add('on');
+    clearTimeout(bigT); bigT = setTimeout(function () { el.classList.remove('on'); }, ms || 2000);
+  };
+  U.fade = function (on) { $('fade').classList.toggle('on', on); };
+  U.objective = function (t) { var o = $('obj'); if (!t) { o.classList.add('hide'); return; } o.classList.remove('hide'); if ($('objT').textContent !== t) $('objT').textContent = t; };
+  U.timer = function (s) { $('timer').textContent = s == null ? '' : '⏱ ' + G.num(Math.max(0, Math.ceil(s))); };
+
+  // ---------- العدادات ----------
+  var last = {};
+  U.hud = function () {
+    var S = G.S;
+    if (last.m !== S.money) { $('money').textContent = G.num(S.money) + ' ج'; last.m = S.money; }
+    if (last.r !== S.rep) { $('rep').textContent = 'السمعة: ' + G.num(S.rep); last.r = S.rep; }
+    var hp = G.player ? Math.max(0, G.player.hp) : 100;
+    if (last.h !== Math.round(hp)) { $('hpI').style.width = hp + '%'; last.h = Math.round(hp); }
+    var h = Math.floor(S.time), mnt = Math.floor((S.time - h) * 60 / 10) * 10, tag = h < 12 ? 'ص' : 'م', h12 = h % 12 || 12;
+    var ck = G.num(h12) + ':' + (mnt < 10 ? '٠' : '') + G.num(mnt) + ' ' + tag;
+    if (last.c !== ck) { $('clock').textContent = ck; last.c = ck; }
+    var w = S.wantedLv; if (last.w !== w) { $('wanted').textContent = w ? '★'.repeat(w) + '☆'.repeat(5 - w) : ''; last.w = w; }
+  };
+
+  // ---------- الخريطة المصغرة ----------
+  var mc = $('miniC'), mx = mc.getContext('2d');
+  $('mini').addEventListener('click', function () { $('mini').classList.toggle('big'); });
+  U.mini = function () {
+    if (!G.world.mini || !G.player) return;
+    var big = $('mini').classList.contains('big'), S = 260, src = G.world.mini, k = src.width / 240;
+    var pp = G.player.root.position, zoom = big ? 1 : 2.4;
+    mx.save(); mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S);
+    var vw = S / zoom, cx = (pp.x + 120) * k, cz = (pp.z + 120) * k;
+    if (big) { mx.drawImage(src, 0, 0, S, S); }
+    else mx.drawImage(src, cx - vw / 2 * (src.width / S), cz - vw / 2 * (src.width / S), vw * (src.width / S), vw * (src.width / S), 0, 0, S, S);
+    function pt(x, z) {
+      if (big) return [(x + 120) / 240 * S, (z + 120) / 240 * S];
+      return [S / 2 + (x - pp.x) * k * zoom * S / src.width, S / 2 + (z - pp.z) * k * zoom * S / src.width];
+    }
+    function dot(x, z, c, r) { var q = pt(x, z); q[0] = G.clamp(q[0], 6, S - 6); q[1] = G.clamp(q[1], 6, S - 6); mx.fillStyle = c; mx.beginPath(); mx.arc(q[0], q[1], r, 0, 7); mx.fill(); mx.strokeStyle = '#000'; mx.lineWidth = 2; mx.stroke(); }
+    // الأصحاب اللي عندهم مهام
+    Object.keys(G.story.npcs).forEach(function (id) {
+      var n = G.story.npcs[id]; if (!n.root.visible) return;
+      var m = G.story.offerFor(id);
+      if (m && !G.story.active && !m.repeat) dot(n.root.position.x, n.root.position.z, '#7affb0', 6);
+    });
+    G.actors.list.forEach(function (a) { if (a.kind === 'police' && a.chase) dot(a.root.position.x, a.root.position.z, '#4f7bff', 4); if (a.kind === 'gang' && !a.defeated) dot(a.root.position.x, a.root.position.z, '#ff5c4a', 4); });
+    G.veh.policeCars.forEach(function (v) { dot(v.root.position.x, v.root.position.z, '#4f7bff', 5); });
+    G.story.cans.forEach(function (c) { dot(c.position.x, c.position.z, '#ff3b3b', 4); });
+    if (G.net && G.net.remotes) Object.keys(G.net.remotes).forEach(function (k) { var r = G.net.remotes[k]; dot(r.cur.x, r.cur.z, '#ff9de2', 5); });
+    if (G.story.markerPos) dot(G.story.markerPos.x, G.story.markerPos.z, '#ffcc29', 7);
+    // اللاعب
+    var q = pt(pp.x, pp.z), yaw = G.veh.cur ? G.veh.cur.yaw : G.player.yaw;
+    mx.translate(q[0], q[1]); mx.rotate(-yaw + Math.PI);
+    mx.fillStyle = '#fff'; mx.beginPath(); mx.moveTo(0, -9); mx.lineTo(6, 7); mx.lineTo(0, 3); mx.lineTo(-6, 7); mx.closePath(); mx.fill(); mx.strokeStyle = '#000'; mx.stroke();
+    mx.restore();
+  };
+
+  // ---------- الحوار ----------
+  var dq = null, dqI = 0, dqCh = null, dqCb = null;
+  U.dialog = function (lines, choices, cb) {
+    dq = lines; dqI = 0; dqCh = choices; dqCb = cb; U.open = true;
+    $('dlg').classList.remove('hide'); showLine();
+  };
+  function showLine() {
+    var l = dq[dqI]; $('dlgName').textContent = l[0]; $('dlgText').textContent = l[1];
+    var last = dqI === dq.length - 1, ch = $('dlgCh'); ch.innerHTML = '';
+    $('dlgNext').style.display = last && dqCh ? 'none' : '';
+    if (last && dqCh) dqCh.forEach(function (c, i) { var b = document.createElement('button'); b.textContent = c.t; if (i) b.className = 'alt'; b.onclick = function (e) { e.stopPropagation(); endDialog(); c.f(); }; ch.appendChild(b); });
+  }
+  function endDialog() { $('dlg').classList.add('hide'); U.open = false; dq = null; }
+  $('dlg').addEventListener('click', function () {
+    if (!dq) return;
+    if (dqI < dq.length - 1) { dqI++; showLine(); G.audio.click(); return; }
+    if (dqCh) return;
+    var cb = dqCb; endDialog(); if (cb) cb();
+  });
+
+  // ---------- النوافذ ----------
+  U.modal = function (html, handlers) {
+    acts = handlers || {}; U.open = true;
+    $('modalP').innerHTML = html; $('modal').classList.remove('hide');
+  };
+  U.close = function () { $('modal').classList.add('hide'); U.open = false; if (U.onClose) { var f = U.onClose; U.onClose = null; f(); } };
+  $('modalP').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    var a = b.getAttribute('data-a'), arg = b.getAttribute('data-i');
+    G.audio.click();
+    if (a === 'close') return U.close();
+    if (acts[a]) acts[a](arg, b);
+  });
+  var CLOSE = '<button class="close alt" data-a="close">رجوع</button>';
+
+  // ---------- المحلات ----------
+  U.shop = function (key) {
+    var sh = G.story.SHOPS[key];
+    if (sh.clothes) return U.clothes();
+    if (sh.garage) return U.garage();
+    if (sh.junk) return U.junk();
+    if (sh.police) return U.police();
+    var h = '<h2>' + E(sh.title) + '</h2><p>معاك ' + G.num(G.S.money) + ' ج — الصحة ' + G.num(G.player.hp) + '٪</p>';
+    sh.items.forEach(function (it, i) {
+      h += '<div class="row"><div class="info">' + E(it.n) + '<small>+' + G.num(it.hp) + ' صحة</small></div><button data-a="buy" data-i="' + i + '"' + (G.S.money < it.p ? ' disabled' : '') + '>' + G.num(it.p) + ' ج</button></div>';
+    });
+    U.modal(h + CLOSE, {
+      buy: function (i) {
+        var it = sh.items[+i]; if (G.S.money < it.p) return;
+        G.S.money -= it.p; G.player.hp = Math.min(100, G.player.hp + it.hp); G.audio.coin();
+        U.toast('بالهنا والشفا — ' + it.n); U.shop(key);
+      }
+    });
+  };
+  U.clothes = function () {
+    var c = G.S.clothes, h = '<h2>محل هدوم الشياكة</h2><p>معاك ' + G.num(G.S.money) + ' ج</p>';
+    G.story.CLOTHES.forEach(function (it, i) {
+      var on = c[it.slot] === it.c;
+      h += '<div class="row"><div class="info"><span class="sw" style="background:' + (it.c || 'transparent') + '"></span> ' + E(it.n) + '</div>' +
+        (on ? '<button class="alt" disabled>لابسه</button>' : '<button data-a="buy" data-i="' + i + '"' + (G.S.money < it.p ? ' disabled' : '') + '>' + (it.p ? G.num(it.p) + ' ج' : 'البس') + '</button>') + '</div>';
+    });
+    U.modal(h + CLOSE, {
+      buy: function (i) {
+        var it = G.story.CLOTHES[+i]; if (G.S.money < it.p) return;
+        G.S.money -= it.p; G.S.clothes[it.slot] = it.c; G.game.refreshLook(); G.audio.coin(); U.toast('شكلك بقى عالمي'); U.clothes();
+      }
+    });
+  };
+  U.garage = function () {
+    var h = '<h2>جراج الأسطى جابر</h2><p>معاك ' + G.num(G.S.money) + ' ج</p><h3>للبيع</h3>';
+    ['bike', 'sport', 'tuktuk', 'car'].forEach(function (t) {
+      var T = G.VTYPES[t];
+      h += '<div class="row"><div class="info">' + E(T.name) + '<small>أقصى سرعة ' + G.num(T.max * 4) + ' كيلو في الساعة</small></div><button data-a="buy" data-i="' + t + '"' + (G.S.money < T.price ? ' disabled' : '') + '>' + G.num(T.price) + ' ج</button></div>';
+    });
+    h += '<h3>مركباتك</h3>' + ownedRows(true);
+    U.modal(h + CLOSE, {
+      buy: function (t) {
+        var T = G.VTYPES[t]; if (G.S.money < T.price) return;
+        G.S.money -= T.price; G.S.vehicles.push({ type: t, color: null }); G.audio.ok(); G.save(true);
+        U.toast('مبروك! ' + T.name + ' بقى بتاعك ومركون في الجراج'); U.garage();
+      },
+      out: function (i) { U.close(); G.game.takeOut(+i); }
+    });
+  };
+  function ownedRows(atGarage) {
+    if (!G.S.vehicles.length) return '<p>لسه معندكش مركبات. اشتري من جراج الأسطى جابر.</p>';
+    var h = '';
+    G.S.vehicles.forEach(function (v, i) {
+      var T = G.VTYPES[v.type], outNow = G.game.ownedOut === i;
+      h += '<div class="row"><div class="info">' + E(T.name) + (outNow ? '<small>برّه دلوقتي</small>' : '<small>في الجراج</small>') + '</div>' +
+        (atGarage ? '<button data-a="out" data-i="' + i + '">طلّعه</button>' : '') + '</div>';
+    });
+    return h;
+  }
+  U.junk = function () {
+    var h = '<h2>خردة وعِدّة — عم زكي</h2><p>بيبيع العِدّة اللي اتفتحتلك في المهام، لو ضاعت منك تقدر تشتريها تاني.</p>';
+    Object.keys(G.WEAP).forEach(function (k) {
+      if (k === 'fist') return;
+      var W = G.WEAP[k], has = G.S.weapons.indexOf(k) >= 0, un = G.S.unlocked.indexOf(k) >= 0 || k === 'khashaba';
+      h += '<div class="row"><div class="info">' + E(W.name) + '<small>' + (has ? 'معاك' : un ? 'متاحة' : 'لسه مقفولة — بتتفتح من المهام') + '</small></div>' +
+        (has ? '' : '<button data-a="buy" data-i="' + k + '"' + (!un || G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
+    });
+    U.modal(h + CLOSE, {
+      buy: function (k) {
+        var W = G.WEAP[k]; if (G.S.money < W.price) return;
+        G.S.money -= W.price; G.S.weapons.push(k); if (G.S.unlocked.indexOf(k) < 0) G.S.unlocked.push(k);
+        G.audio.coin(); U.toast('خدت ' + W.name); U.junk();
+      }
+    });
+  };
+  U.police = function () {
+    var lv = G.S.wantedLv, fine = lv * 200;
+    var h = '<h2>قسم شرطة نجيّة</h2>' + (lv ? '<p>إنت مطلوب! تقدر تدفع غرامة وتتصالح.</p><div class="row"><div class="info">دفع غرامة</div><button data-a="pay"' + (G.S.money < fine ? ' disabled' : '') + '>' + G.num(fine) + ' ج</button></div>' : '<p>أمين الشرطة: ورقك سليم، امشي من غير مشاكل.</p>');
+    U.modal(h + CLOSE, { pay: function () { if (G.S.money < fine) return; G.S.money -= fine; G.game.setWanted(0); U.toast('اتصالحت مع الحكومة'); U.close(); } });
+  };
+
+  // ---------- القوائم ----------
+  U.missions = function () {
+    var h = '<h2>المهام</h2>', S = G.story;
+    if (S.active) h += '<div class="row"><div class="info"><b>شغال دلوقتي: ' + E(S.active.title) + '</b><small>' + E(S.active.desc) + '</small></div><button class="red" data-a="cancel">الغيها</button></div>';
+    S.M.forEach(function (m) {
+      if (S.active && S.active.id === m.id) return;
+      var st, giver = m.giver ? S.npcs[m.giver].name : '';
+      if (G.S.done[m.id] && !m.repeat) st = 'خلصت ✓';
+      else if (S.available(m)) st = (S.repOk(m) ? 'متاحة عند ' : 'محتاجة سمعة ' + G.num(m.minRep) + ' — عند ') + giver;
+      else st = 'مقفولة لسه';
+      h += '<div class="row"><div class="info">' + E(m.title) + (m.side ? ' (جانبية)' : '') + '<small>' + E(m.desc) + ' — ' + E(st) + '</small></div>' +
+        (S.available(m) && !G.S.done[m.id] || (m.repeat && S.available(m)) ? '<button class="alt" data-a="way" data-i="' + m.id + '">حدد المكان</button>' : '') + '</div>';
+    });
+    U.modal(h + CLOSE, {
+      cancel: function () { S.fail('', true); U.toast('اتلغت المهمة'); U.missions(); },
+      way: function (id) {
+        var m = S.byId(id), n = S.npcs[m.giver]; if (!n) return;
+        S.markerPos = { x: n.root.position.x, z: n.root.position.z }; U.close(); U.toast('العلامة الصفرا على الخريطة عند ' + n.name);
+      }
+    });
+  };
+  U.inventory = function () {
+    var h = '<h2>الشنطة</h2><p>اختار العِدّة اللي في إيدك. القتال هنا خيالي: اللي بيتضرب بيدوخ ويقوم.</p><div>';
+    G.S.weapons.forEach(function (k) {
+      var W = G.WEAP[k];
+      h += '<button class="item' + (G.S.equipped === k ? ' on' : '') + ' alt" data-a="eq" data-i="' + k + '">' + E(W.name) + '<small>قوة ' + G.num(W.dmg) + '</small></button>';
+    });
+    h += '</div><p>الصحة: ' + G.num(G.player.hp) + '٪ — الفلوس: ' + G.num(G.S.money) + ' ج</p>';
+    U.modal(h + CLOSE, { eq: function (k) { G.game.equip(k); U.inventory(); } });
+  };
+  U.vehicles = function () {
+    var g = G.world.places.garage, pp = G.player.root.position, near = G.dist2(pp.x, pp.z, g.x, g.z) < 12;
+    var h = '<h2>المركبات</h2>' + (near ? '' : '<p>روح جراج الأسطى جابر عشان تطلّع مركبة.</p>') + ownedRows(near);
+    U.modal(h + CLOSE, { out: function (i) { U.close(); G.game.takeOut(+i); } });
+  };
+  U.pause = function () {
+    U.modal('<h2>استراحة</h2><div class="col" style="margin:auto">' +
+      '<button data-a="resume">كمّل اللعب</button><button class="alt" data-a="save">احفظ اللعبة</button>' +
+      '<button class="alt" data-a="net">العب مع صحابك</button><button class="alt" data-a="set">الإعدادات</button><button class="red" data-a="menu">القائمة الرئيسية</button></div>', {
+      resume: U.close, save: function () { G.save(); },
+      set: function () { U.settings(U.pause); },
+      net: function () { U.netMenu(); },
+      menu: function () { G.save(true); U.close(); G.game.toMenu(); }
+    });
+  };
+  U.settings = function (back) {
+    var s = G.settings;
+    function seg(key, opts) { return '<div class="seg">' + opts.map(function (o) { return '<button data-a="' + key + '" data-i="' + o[0] + '" class="' + (String(s[key]) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+    var h = '<h2>الإعدادات</h2>' +
+      '<div class="row"><div class="info">جودة الجرافيك<small>الخفيفة للأجهزة الضعيفة</small></div>' + seg('quality', [['auto', 'تلقائي'], ['low', 'خفيفة'], ['mid', 'متوسطة'], ['high', 'عالية']]) + '</div>' +
+      '<div class="row"><div class="info">الصوت</div>' + seg('sound', [['true', 'شغال'], ['false', 'مقفول']]) + '</div>' +
+      '<div class="row"><div class="info">علو الصوت</div><input type="range" id="sVol" min="0" max="1" step="0.1" value="' + s.vol + '"></div>' +
+      '<div class="row"><div class="info">حساسية الكاميرا</div><input type="range" id="sSens" min="0.4" max="2" step="0.1" value="' + s.sens + '"></div>' +
+      '<div class="row"><div class="info">اسمك في اللعب الجماعي</div><input type="text" id="sName" maxlength="14" value="' + E(s.name) + '"></div>' +
+      '<div class="row"><div class="info">مسح التقدم<small>هيبدأ من الأول</small></div><button class="red" data-a="wipe">امسح</button></div>' +
+      '<button class="close" data-a="done">تمام</button>';
+    U.onClose = null;
+    U.modal(h, {
+      quality: function (v) { s.quality = v; G.saveSettings(); G.game.applyQuality(); U.settings(back); },
+      sound: function (v) { s.sound = v === 'true'; G.saveSettings(); G.audio.setVol(); U.settings(back); },
+      wipe: function (v, b) { if (b.textContent !== 'متأكد؟') { b.textContent = 'متأكد؟'; return; } G.store.del('midan_save_v1'); U.toast('اتمسح التقدم'); U.close(); G.game.toMenu(); },
+      done: function () { readInputs(); U.close(); if (back) back(); }
+    });
+    function readInputs() {
+      var v = $('sVol'), se = $('sSens'), n = $('sName');
+      if (v) s.vol = +v.value; if (se) s.sens = +se.value; if (n) s.name = n.value.trim().slice(0, 14);
+      G.saveSettings(); G.audio.setVol();
+    }
+  };
+  U.netMenu = function () {
+    var s = G.settings, N = G.net;
+    var h = '<h2>العب مع صحابك</h2><p>كل واحد يفتح اللعبة من موبايله والنت شغال. واحد يعمل أوضة ويبعت الكود لصحابه (لحد ٨ لاعبين).</p>' +
+      '<div class="row"><div class="info">اسمك</div><input type="text" id="nName" maxlength="14" value="' + E(s.name) + '"></div>' +
+      '<div class="row"><div class="info">اعمل أوضة جديدة</div><button data-a="host">اعمل أوضة</button></div>' +
+      '<div class="row"><div class="info">ادخل أوضة صاحبك</div><input type="text" id="nCode" maxlength="6" inputmode="numeric" placeholder="الكود"><button data-a="join">ادخل</button></div>' +
+      (N.status() ? '<div class="row"><div class="info">' + E(N.status()) + '</div><button class="red" data-a="leave">اخرج من الأوضة</button></div>' : '') +
+      '<div id="msgNet"></div>' + CLOSE;
+    U.modal(h, {
+      host: function () { saveName(); N.host(); },
+      join: function () { saveName(); var c = ($('nCode').value || '').replace(/[^0-9٠-٩]/g, ''); c = c.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); if (c.length < 4) { U.netMsg('اكتب الكود صح (٤ أرقام)'); return; } N.join(c); },
+      leave: function () { N.leave(); U.netMenu(); }
+    });
+    function saveName() { var n = $('nName'); s.name = (n && n.value.trim()) || 'ابن المنطقة'; s.name = s.name.slice(0, 14); G.saveSettings(); }
+  };
+  U.netMsg = function (t) { var m = $('msgNet'); if (m) m.textContent = t; else U.toast(t, 3500); };
+
+  // أزرار الـ HUD
+  U.bind = function () {
+    $('bPause').onclick = function () { if (!U.open) U.pause(); };
+    $('bMis').onclick = function () { if (!U.open) U.missions(); };
+    $('bInv').onclick = function () { if (!U.open) U.inventory(); };
+    $('bVeh').onclick = function () { if (!U.open) U.vehicles(); };
+  };
+})();
