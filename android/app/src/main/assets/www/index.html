@@ -242,6 +242,18 @@ html.en .pnl-back+h2{direction:ltr}
 .ph-app i{width:42px;height:42px;border-radius:13px}
 .ph-app i svg{width:24px;height:24px}
 
+
+#mini{touch-action:none}
+#mapZoom{position:absolute;z-index:6;top:calc(14px + env(safe-area-inset-top));left:calc(min(80vh,80vw) + 22px + env(safe-area-inset-left));display:flex;flex-direction:column;gap:8px}
+#mapZoom button{width:48px;min-height:48px;padding:0;font-size:24px;border-radius:14px}
+#mapZoom #zoomClose{font-size:13px;width:auto;min-height:36px;padding:0 10px}
+/* الحوار يفضل في نص الشاشة */
+#dlg:not(.hide){animation:dlgIn .26s cubic-bezier(.2,.9,.25,1.1) both}
+@keyframes dlgIn{from{opacity:0;transform:translateX(-50%) translateY(14px)}to{opacity:1;transform:translateX(-50%)}}
+#dlg{max-width:calc(100vw - 230px)}
+/* زرار رجوع واحد بس: اللي فوق على اليمين */
+.panel>button.close[data-a=close],.panel>button.close[data-a=done],.panel .close[data-a=close]{display:none}
+
 html.en #big,html.en .title,html.en #load b,html.en #dlgName{font-family:Alexandria,Readex;font-weight:800}
 html.en .panel{text-align:left}
 html.en #obj{border-right:1px solid #ffffff14}
@@ -260,6 +272,7 @@ html.en #obj{border-right:1px solid #ffffff14}
     <button id="bInv">الشنطة</button>
     <button id="bVeh">المركبات</button>
   </div>
+ <div id="mapZoom" class="hide"><button id="zoomIn" aria-label="قرّب">+</button><button id="zoomOut" aria-label="بعّد" disabled>−</button><button id="zoomClose" class="alt">اقفل</button></div>
   <button id="bPhone" aria-label="الموبايل"><i></i><em class="hide"></em></button>
   <div id="notif" class="hide"><b id="notifF"></b><span id="notifT"></span></div>
   <div id="stats">

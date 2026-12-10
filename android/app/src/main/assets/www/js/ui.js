@@ -52,15 +52,43 @@
     var el = $('mini'), r = el.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(Math.min(1100, r.width * dpr)); if (r.width < 20) return;
     if (mc.width !== w) { mc.width = mc.height = w; }
   }
-  $('mini').addEventListener('click', function () { $('mini').classList.toggle('big'); fitMini(); });
+  // الخريطة الكبيرة: زوم بالصوابع أو بالأزرار، واسحب عشان تتحرك فيها
+  var MZ = U.mapZoom = { z: 1, cx: 0, cz: 0 }, ptrs = {}, moved = false, pinch0 = 0, z0 = 1, el0 = $('mini');
+  function isBig() { return el0.classList.contains('big'); }
+  function setZoom(z) {
+    var W = G.world, old = MZ.z; MZ.z = G.clamp(z, 1, 5);
+    if (old <= 1 && MZ.z > 1 && G.player) { MZ.cx = G.player.root.position.x; MZ.cz = G.player.root.position.z; }
+    clampMZ(); $('zoomIn').disabled = MZ.z >= 5; $('zoomOut').disabled = MZ.z <= 1;
+  }
+  function clampMZ() { var W = G.world, half = W.MAPW / 2 - W.MAPW / MZ.z / 2; MZ.cx = G.clamp(MZ.cx, -half, half); MZ.cz = G.clamp(MZ.cz, -half, half); }
+  function toggleMap() { el0.classList.toggle('big'); $('mapZoom').classList.toggle('hide', !isBig()); if (!isBig()) MZ.z = 1; setZoom(MZ.z); fitMini(); }
+  el0.addEventListener('pointerdown', function (e) {
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; try { el0.setPointerCapture(e.pointerId); } catch (er) {}
+    var k = Object.keys(ptrs); if (k.length === 1) moved = false;
+    if (k.length === 2) { var a = ptrs[k[0]], b = ptrs[k[1]]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; z0 = MZ.z; moved = true; }
+  });
+  el0.addEventListener('pointermove', function (e) {
+    var p = ptrs[e.pointerId]; if (!p) return;
+    var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (!isBig()) return;
+    var k = Object.keys(ptrs);
+    if (k.length >= 2) { var a = ptrs[k[0]], b = ptrs[k[1]]; setZoom(z0 * Math.hypot(a.x - b.x, a.y - b.y) / pinch0); return; }
+    if (Math.abs(dx) + Math.abs(dy) > 0) { p.t = (p.t || 0) + Math.abs(dx) + Math.abs(dy); if (p.t > 8) moved = true; }
+    if (MZ.z > 1 && moved) { var span = G.world.MAPW / MZ.z, r = el0.getBoundingClientRect(); MZ.cx -= dx * span / r.width; MZ.cz -= dy * span / r.height; clampMZ(); }
+  });
+  function up(e) { if (!ptrs[e.pointerId]) return; delete ptrs[e.pointerId]; if (!Object.keys(ptrs).length && !moved && e.type === 'pointerup') toggleMap(); }
+  el0.addEventListener('pointerup', up); el0.addEventListener('pointercancel', up);
+  $('zoomIn').addEventListener('click', function () { G.audio.click(); setZoom(MZ.z * 1.6); });
+  $('zoomOut').addEventListener('click', function () { G.audio.click(); setZoom(MZ.z / 1.6); });
+  $('zoomClose').addEventListener('click', function () { G.audio.click(); if (isBig()) toggleMap(); });
   window.addEventListener('resize', fitMini); setTimeout(fitMini, 500);
   U.mini = function () {
     if (!G.world.mini || !G.player) return;
     if (mc.width < 40 || (U._fitT = (U._fitT || 0) + 1) % 20 === 0) fitMini();
     var big = G.$('mini').classList.contains('big'), S = mc.width, src = G.world.mini, W = G.world, u = S / 260;
-    var pp = G.player.root.position, k = src.width / W.MAPW, span = big ? W.MAPW : 95;
+    var pp = G.player.root.position, k = src.width / W.MAPW, span = big ? W.MAPW / MZ.z : 95;
     if (pp.x > 260) { mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S); mx.fillStyle = '#ffcc29'; mx.font = 'bold ' + Math.round(16 * u) + 'px Cairo'; mx.textAlign = 'center'; mx.direction = G.lang === 'en' ? 'ltr' : 'rtl'; mx.fillText(G.T('جوه البيت'), S / 2, S / 2); return; } // متر ظاهر في الخريطة
-    var cx = big ? 0 : pp.x, cz = big ? 0 : pp.z, sc = S / span;
+    var cx = big ? (MZ.z > 1 ? MZ.cx : 0) : pp.x, cz = big ? (MZ.z > 1 ? MZ.cz : 0) : pp.z, sc = S / span;
     mx.save(); mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S);
     var sx = (cx - span / 2 + W.MAPW / 2) * k, sz = (cz - span / 2 + W.MAPW / 2) * k;
     mx.drawImage(src, sx, sz, span * k, span * k, 0, 0, S, S);
