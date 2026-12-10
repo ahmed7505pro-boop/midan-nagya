@@ -120,6 +120,10 @@
     },
     paySal: function () { G.S.gangPaid = !G.S.gangPaid; G.ui.toast(G.S.gangPaid ? 'هتدفع رواتب كل يوم.. الرجالة بقوا أقوى' : 'وقفت الرواتب.. ممكن حد منهم يسيبك'); gangScreen(); },
     disband: function () { G.S.gang = 0; G.actors.clearGang(); gangScreen(); },
+    upGang: function () {
+      var lv = G.S.gangLv || 1, c = GUP[lv + 1]; if (!c || G.S.money < c) return;
+      G.S.money -= c; G.S.gangLv = lv + 1; G.actors.clearGang(); G.audio.ok(); G.ui.toast('العصابة كلها بقت مستوى ' + G.num(lv + 1)); G.save(true); gangScreen();
+    },
     // ---------- بلّغ (عريس الجنة) ----------
     report: function () { reportScreen(); },
     rep: function (i) {
@@ -136,7 +140,8 @@
       G.ui.toast('اشتريت ' + e.n + '! هيجيلك ' + G.num(e.inc) + ' ج كل يوم'); G.save(true); estateScreen();
     }
   };
-  var GMAX = 4, UP = [0, 6000, 15000];
+  var GMAX = 4, UP = [0, 6000, 15000], GUP = [0, 0, 8000, 16000, 28000, 45000];
+  var GLV_D = ['', 'خشب ومطاوي وسِنَج', 'سِنَج وسواطير ومطاوي', 'سواطير وسيوف وسِنَج', 'سيوف وسواطير، وشوية مسدسات', 'نصهم مسدسات ونصهم سيوف'];
   function reportList() {
     var out = [], P = G.player, rp = Ph.reported || {};
     (P.attackers || []).forEach(function (x, i) { if (G.time - x.t < 90 && !x.a.dead() && x.a.root.parent) out.push({ a: x.a, n: x.a.labelTxt || (x.a.kind === 'gang' ? 'واحد من العصابة' : 'واحد من الشارع'), t: x.t, key: 'a' + x.a.uid }); });
@@ -166,6 +171,8 @@
     screen('العصابة', '<p>عصابتك لحد ١٤ واحد، مش ماشيين وراك. أول ما تضرب حد، بيطلعوا من البيوت والحواري ومن كل حتة ويخلّصوا عليه، وبعدين يمشوا. ماسكين سواطير وسيوف وسِنَج ومطاوي. لو دفعت رواتب بيبقوا أقوى، ولو مادفعتش ممكن حد يسيبك.</p>' +
       '<div class="row"><div class="info">معاك<small>' + G.num(n) + ' من ١٤</small></div></div>' +
       '<div class="row"><div class="info">ضم واحد للعصابة<small>٨٠٠ ج مرة واحدة</small></div><button data-a="recruit"' + (n >= 14 || G.S.money < 800 ? ' disabled' : '') + '>ضمّه</button></div>' +
+      (function () { var lv = G.S.gangLv || 1, nx = GUP[lv + 1]; return '<div class="row"><div class="info">مستوى العصابة: ' + G.num(lv) + ' من ٥<small>' + GLV_D[lv] + '</small></div></div>' +
+        (nx ? '<div class="row"><div class="info">طوّر العصابة كلها لمستوى ' + G.num(lv + 1) + '<small>' + GLV_D[lv + 1] + '، وصحة وضرب أقوى</small></div><button data-a="upGang"' + (G.S.money < nx ? ' disabled' : '') + '>' + G.num(nx) + ' ج</button></div>' : ''); })() +
       '<div class="row"><div class="info">الرواتب<small>' + (G.S.gangPaid ? 'شغالة: ' + G.num(sal) + ' ج كل يوم (٤٠٠ للواحد)' : 'مش بتدفع رواتب') + '</small></div><button ' + (G.S.gangPaid ? 'class="red" ' : '') + 'data-a="paySal">' + (G.S.gangPaid ? 'وقّف الرواتب' : 'ادفع رواتب') + '</button></div>' +
       (n ? '<div class="row"><div class="info">فُض العصابة</div><button class="red" data-a="disband">فضّها</button></div>' : ''), true);
   }

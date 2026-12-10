@@ -3,9 +3,9 @@
 (function () {
   var F = G.fight = { on: false };
   F.GANGS = [
-    { n: 'عصابة الديابة', lead: 'كوكو الديب', stake: 10000, count: 5, hp: 110, w: ['khashaba', 'matwa', 'shoma'], rep: 5, dm: 0.5, shirt: '#4a6b3a', lvl: 'ضعيفة' },
-    { n: 'عصابة التماسيح', lead: 'حودة التمساح', stake: 17000, count: 8, hp: 150, w: ['sanga', 'saif', 'matwa'], rep: 12, dm: 0.7, shirt: '#2d4a7a', lvl: 'متوسطة' },
-    { n: 'عصابة الصقور', lead: 'المعلم صقر الكبير', stake: 25000, count: 12, hp: 210, w: ['satoor', 'saif', 'sanga'], rep: 30, dm: 0.9, shirt: '#7a1f1f', lvl: 'قوية' }
+    { n: 'عصابة الديابة', lead: 'كوكو الديب', stake: 10000, count: 9, hp: 170, w: ['khashaba', 'matwa', 'sanga'], rep: 5, dm: 0.8, shirt: '#4a6b3a', lvl: 'ضعيفة' },
+    { n: 'عصابة التماسيح', lead: 'حودة التمساح', stake: 17000, count: 12, hp: 240, w: ['sanga', 'saif', 'satoor'], rep: 12, dm: 1.05, shirt: '#2d4a7a', lvl: 'متوسطة' },
+    { n: 'عصابة الصقور', lead: 'المعلم صقر الكبير', stake: 25000, count: 16, hp: 320, w: ['satoor', 'saif', 'saif', 'pistol'], rep: 30, dm: 1.3, shirt: '#7a1f1f', lvl: 'قوية' }
   ];
   var leaders = [], coolT = 20, approach = null, cur = null, enemies = [], ours = [], endT = 0;
 
@@ -62,10 +62,11 @@
     G.game.fadeTo(V.inside[0].x, V.inside[0].z, 'الجولة بدأت!', function () {
       G.actors.clearGang(); enemies = []; ours = [];
       var cz = V.cage, H = V.cageH - 1.5;
-      for (var i = 0; i < (G.S.gang || 0); i++) { var m = G.actors.gangMember(cz.x + G.rand(-H, H), V.inside[0].z + G.rand(-2, 2)); m.calledT = G.time; ours.push(m); }
+      // الجولة رتمها أبطأ: الضرب أخف من الشارع للطرفين
+      for (var i = 0; i < (G.S.gang || 0); i++) { var m = G.actors.gangMember(cz.x + G.rand(-H, H), V.inside[0].z + G.rand(-2, 2)); m.calledT = G.time; m.dmgMul *= 0.5; ours.push(m); }
       for (var k = 0; k <= g.count; k++) {
         var boss = k === g.count, e = G.actors.spawnGang(cz.x + G.rand(-H, H), V.inside[1].z + G.rand(-2, 2), boss, boss ? g.lead : null);
-        e.arena = true; e.aggro = true; e.dmgMul = boss ? g.dm * 1.4 : g.dm; e.maxHp = e.hp = boss ? g.hp * 2.2 : g.hp; var w = G.pick(g.w); e.weapon = w; G.actors.setWeapon(e.model, w);
+        e.arena = true; e.aggro = true; e.dmgMul = (boss ? g.dm * 1.4 : g.dm) * 0.5; e.maxHp = e.hp = boss ? g.hp * 2.2 : g.hp; var w = G.pick(g.w); e.weapon = w; G.actors.setWeapon(e.model, w);
         e.setModel && e.setModel({ shirt: g.shirt, pants: '#1c1c1c', body: G.pick(['normal', 'thin', 'fat', 'muscle']), mustache: boss, beard: boss, vest: boss ? '#111' : undefined });
         e.onHit = null; e.onDie = null; enemies.push(e);
       }
@@ -107,4 +108,5 @@
     G.game.respawn(gate, why || 'خسرت الجولة', 'دفعت ' + G.num(paid) + ' ج لـ' + g.n);
   }
   F.lose = function () { lose('خسرت الجولة'); };
+  F.start = function (gi) { start(gi); };
 })();

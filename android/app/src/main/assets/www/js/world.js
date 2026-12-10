@@ -744,6 +744,18 @@
     [[20, -20], [-22, 18], [22, 20], [-24, -24], [8, 20]].forEach(function (q) { f.add(CYL, '#4a3a2a', q[0], 0.5, q[1], 0, 0.8, 1, 0.8); f.add(SPH, '#ff8a1e', q[0], 1.15, q[1], 0, 0.7, 0.6, 0.7); f.add(SPH, '#ffd25a', q[0], 1.3, q[1], 0, 0.35, 0.45, 0.35); f.circle(q[0], q[1], 0.5); });
     [[-24, 2], [24, -8]].forEach(function (q) { f.add(BOX, '#5a2d2d', q[0], 0.4, q[1], Math.PI / 2, 2.4, 0.5, 0.9); f.add(BOX, '#5a2d2d', q[0] + (q[0] < 0 ? -0.35 : 0.35), 0.85, q[1], Math.PI / 2, 2.4, 0.6, 0.2); f.box(q[0] - 0.5, q[0] + 0.5, q[1] - 1.2, q[1] + 1.2, 'prop'); });
     f.sign('ميدان فيكتوريا', 31.5, 4.2, 15, 7, '#1b1b1b', '#ffcc29');
+    // عماير عادية حوالين الميدان زي باقي المنطقة
+    function ring(side) {
+      for (var t = -36; t < 36;) {
+        var w = G.rand(7, 11), d = G.rand(8, 11), c = t + w / 2, off = 32 + d / 2 + 0.6, lx, lz, ry;
+        if (side === 0) { lx = c; lz = -off; ry = 0; } else if (side === 1) { lx = -off; lz = c; ry = Math.PI / 2; } else if (side === 2) { lx = c; lz = off; ry = Math.PI; } else { lx = off; lz = c; ry = -Math.PI / 2; }
+        var skip = side === 3 && c > -2;
+        var q = f.P(lx, lz);
+        if (!skip && Math.abs(q.x) < 192 && Math.abs(q.z) < 192 && !inReserved(q.x, q.z)) building(q.x, q.z, ry, w, d, 2 + Math.floor(Math.random() * 4), G.pick(WALLS));
+        t += w + G.rand(0.3, 1.2);
+      }
+    }
+    for (var sd = 0; sd < 4; sd++) ring(sd);
     var E1 = f.P(28, 15);
     W.places.victoria = { x: C.x, z: C.z, name: 'ميدان فيكتوريا', c: C, front: E1, cage: f.P(A.x, A.z), cageH: H, gate: f.P(A.x, A.z + H + 2.5),
       inside: [f.P(0, A.z + 6), f.P(0, A.z - 6)], gangSpots: [f.P(20, -2), f.P(-20, 14), f.P(-18, -24)] };

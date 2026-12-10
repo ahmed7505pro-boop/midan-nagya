@@ -354,7 +354,9 @@
     }
     this.cd = W.cd; this.aimT = 0.6; this.atkCount = (this.atkCount || 0) + 1;
     var self = this, p = this.root.position, best = null, bd = 1e9;
-    if (self.kind === 'guard') {
+    if (self.arena) {
+      var at = self.foeT; if (at && !at.dead() && G.dist2(at.root.position.x, at.root.position.z, p.x, p.z) <= W.range && A.clearLine(p.x, p.z, at.root.position.x, at.root.position.z)) best = at;
+    } else if (self.kind === 'guard') {
       var gt = self.target; if (gt && !gt.dead() && G.dist2(gt.root.position.x, gt.root.position.z, p.x, p.z) <= W.range && A.clearLine(p.x, p.z, gt.root.position.x, gt.root.position.z)) best = gt;
     } else A.list.forEach(function (t) {
       if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid' || t.kind === 'guard') return;
@@ -547,7 +549,7 @@
         var bt = null, bd2 = 1e9;
         A.list.forEach(function (e) { if (e.dead() || !(e === P || e.kind === 'guard')) return; var d2 = G.dist2(e.root.position.x, e.root.position.z, p.x, p.z); if (d2 < bd2) { bd2 = d2; bt = e; } });
         a.foeT = bt;
-        if (bt) { var eq = bt.root.position; a.yaw = G.angLerp(a.yaw, Math.atan2(eq.x - p.x, eq.z - p.z), dt * 8); if (bd2 > 1.4) a.speed = 4.6; if (bd2 < 1.9 && Math.random() < dt * 2) a.attack(); }
+        if (bt) { var eq = bt.root.position, egun = G.WEAP[a.weapon] && G.WEAP[a.weapon].gun, er = egun ? 10 : 1.9; a.yaw = G.angLerp(a.yaw, Math.atan2(eq.x - p.x, eq.z - p.z), dt * 8); if (bd2 > er - 0.5) a.speed = 3.6; if (bd2 < er && Math.random() < dt * (egun ? 0.45 : 0.9)) a.attack(); }
       } else if (a.kind === 'gang') {
         if (a.aggro && dp < 32 && !P.dead()) {
           a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 7);
@@ -567,8 +569,10 @@
           else {
             var cdx = gpos.x - p.x, cdz = gpos.z - p.z, cd2 = Math.sqrt(cdx * cdx + cdz * cdz);
             a.yaw = G.angLerp(a.yaw, Math.atan2(cdx, cdz), dt * 8);
-            if (cd2 > 1.4) a.speed = 6.8;
-            if (cd2 < 1.9 && Math.random() < dt * (rid ? 1.5 : 4)) { if (a.attack() && rid) G.net.followerHit(rid, (G.WEAP[a.weapon] || G.WEAP.fist).dmg, p); }
+            var gw = G.WEAP[a.weapon] || G.WEAP.fist, reach = gw.gun ? 11 : 1.9, see = !gw.gun || A.clearLine(p.x, p.z, gpos.x, gpos.z);
+            var slow = G.fight && G.fight.on;
+            if (cd2 > reach - 0.5 || !see) a.speed = slow ? 4.2 : 6.8;
+            if (cd2 < reach && see && Math.random() < dt * (slow ? (gw.gun ? 0.55 : 1.1) : rid ? 1.5 : gw.gun ? 1.6 : 4)) { if (a.attack() && rid) G.net.followerHit(rid, gw.dmg, p); }
             if (cd2 > 120) { a.root.position.set(gpos.x + G.rand(-15, 15), 0, gpos.z + G.rand(-15, 15)); }
           }
         }
@@ -628,9 +632,17 @@
   // واحد من العصابة: سلاح وشكل عشوائي، والسرعة واحدة للكل
   A.GANG_W = ['satoor', 'saif', 'sanga', 'matwa', 'satoor', 'saif'];
   A.gangMember = function (x, z) { return gangMember(x, z); };
+  // مستويات العصابة (١ لـ ٥): كل مستوى صحة وضرب أعلى وسلاح أحسن، والخامس نصهم مسدسات ونصهم سيوف
+  A.GANG_LV = [null,
+    { w: ['khashaba', 'matwa', 'sanga'], hp: 140, dm: 1 },
+    { w: ['sanga', 'satoor', 'matwa'], hp: 180, dm: 1.15 },
+    { w: ['satoor', 'saif', 'sanga'], hp: 220, dm: 1.3 },
+    { w: ['saif', 'saif', 'satoor', 'pistol'], hp: 270, dm: 1.45 },
+    { w: ['pistol', 'saif'], hp: 330, dm: 1.6, half: true }];
+  var gangN = 0;
   function gangMember(x, z) {
-    var paid = !!G.S.gangPaid;
-    var g = new Actor({ kind: 'guard', x: x, z: z, hp: paid ? 200 : 140, weapon: G.pick(A.GANG_W), dmgMul: paid ? 1.3 : 1,
+    var paid = !!G.S.gangPaid, L = A.GANG_LV[G.S.gangLv || 1], w = L.half ? L.w[(gangN++) % 2] : G.pick(L.w);
+    var g = new Actor({ kind: 'guard', x: x, z: z, hp: Math.round(L.hp * (paid ? 1.3 : 1)), weapon: w, dmgMul: L.dm * (paid ? 1.25 : 1),
       look: { shirt: G.pick(['#7a2d2d', '#2d4a7a', '#5a5a2d', '#333', '#6b4a2f', '#e8e2cf', '#3a5f3a', '#7a2d5a']), pants: G.pick(['#2b2b33', '#1c1c1c', '#3b3b44', '#4a3a20']), body: G.pick(['normal', 'thin', 'fat', 'muscle']), hairStyle: G.pick(['short', 'side', 'curly', 'buzz', 'long']), cap: G.pick(['', '', '#111', '#c8442e']), beard: G.pick(['', '', 'light', true]), mustache: Math.random() < 0.4, vest: Math.random() < 0.25 ? '#222' : undefined, skin: G.pick(SKINS) } });
     g.role = 'gang'; g.onDie = function () { G.S.gang = Math.max(0, (G.S.gang || 0) - 1); G.ui.toast('واحد من عصابتك وقع'); };
     return g;
