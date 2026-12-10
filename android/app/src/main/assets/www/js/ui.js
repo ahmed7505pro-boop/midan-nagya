@@ -124,6 +124,9 @@
     acts = handlers || {}; var m = $('modal'), p = $('modalP'), fresh = m.classList.contains('hide') || m.classList.contains('closing');
     clearTimeout(closeT); m.classList.remove('closing');
     p.classList.remove('phone', 'app'); p.innerHTML = html; m.classList.remove('hide');
+    // زرار «رجوع» واضح فوق في كل قائمة
+    var h2 = p.firstElementChild; if (h2 && h2.tagName === 'H2') h2.insertAdjacentHTML('beforeend', '<button class="back" data-a="back">رجوع</button>');
+    p.scrollTop = 0;
     if (fresh && !U.open) { p.classList.remove('opening'); void p.offsetWidth; p.classList.add('opening'); clearTimeout(openT); openT = setTimeout(function () { p.classList.remove('opening'); }, 600); }
     U.open = true;
   };
@@ -137,9 +140,21 @@
     var a = b.getAttribute('data-a'), arg = b.getAttribute('data-i');
     G.audio.click();
     if (a === 'close') return U.close();
+    if (a === 'back') return U.back();
     if (acts[a]) acts[a](arg, b);
   });
-  var CLOSE = '<button class="close alt" data-a="close">رجوع</button>';
+  // رجوع: يرجع للقائمة اللي قبلها لو فيه، وإلا يقفل
+  U.back = function () {
+    var p = $('modalP');
+    if (!$('modal').classList.contains('hide') && !$('modal').classList.contains('closing')) {
+      if (acts.back) return acts.back();
+      if (p.classList.contains('app') && acts.home) return acts.home();
+      return U.close();
+    }
+    var cb = $('crBack'); if (cb && !$('create').classList.contains('hide')) { cb.click(); return true; }
+    return false;
+  };
+  var CLOSE = '';
 
   // ---------- المحلات ----------
   U.shop = function (key) {
@@ -295,7 +310,7 @@
       '<button class="alt" data-a="look">غيّر شكلك</button><button class="alt" data-a="net">أونلاين</button><button class="alt" data-a="set">الإعدادات</button><button class="red" data-a="menu">القائمة الرئيسية</button></div>', {
       resume: U.close, save: function () { G.save(); },
       set: function () { U.settings(U.pause); },
-      net: function () { U.netMenu(); },
+      net: function () { U.netMenu(U.pause); },
       look: function () { U.close(); var gm = G.game.mode; G.game.editLook(); },
       menu: function () { G.save(true); U.close(); G.game.toMenu(); }
     });
@@ -311,14 +326,14 @@
       '<div class="row"><div class="info">حساسية الكاميرا</div><input type="range" id="sSens" min="0.4" max="2" step="0.1" value="' + s.sens + '"></div>' +
       '<div class="row"><div class="info">اسمك في اللعب الجماعي</div><input type="text" id="sName" maxlength="14" value="' + E(s.name) + '"></div>' +
       '<div class="row"><div class="info">مسح التقدم<small>هيبدأ من الأول</small></div><button class="red" data-a="wipe">امسح</button></div>' +
-      '<button class="close" data-a="done">تمام</button>';
+      '';
     U.onClose = null;
     U.modal(h, {
       quality: function (v) { s.quality = v; G.saveSettings(); G.game.applyQuality(); U.settings(back); },
       lang: function (v) { if ((s.lang || 'ar') === v) return; s.lang = v; G.saveSettings(); if (G.game.mode === 'play' && G.save) G.save(true); location.reload(); },
       sound: function (v) { s.sound = v === 'true'; G.saveSettings(); G.audio.setVol(); U.settings(back); },
       wipe: function (v, b) { if (b.textContent !== 'متأكد؟') { b.textContent = 'متأكد؟'; return; } G.store.del('midan_save_v2'); U.toast('اتمسح التقدم'); U.close(); G.game.toMenu(); },
-      done: function () { readInputs(); U.close(); if (back) back(); }
+      back: function () { readInputs(); U.close(); if (back) back(); }
     });
     function readInputs() {
       var v = $('sVol'), se = $('sSens'), n = $('sName');
@@ -326,7 +341,7 @@
       G.saveSettings(); G.audio.setVol();
     }
   };
-  U.netMenu = function () {
+  U.netMenu = function (back) {
     var s = G.settings, N = G.net;
     var h = '<h2>أونلاين</h2><p>لازم النت يكون شغال. تقدر تدخل السيرفر العام مع أي حد، أو تعمل أوضة خاصة لصحابك بكود.</p>' +
       '<div class="row"><div class="info">اسمك</div><input type="text" id="nName" maxlength="14" value="' + E(s.name) + '"></div>' +
@@ -339,12 +354,14 @@
       host: function () { saveName(); N.host(); },
       pub: function () { saveName(); N.joinPublic(); },
       join: function () { saveName(); var c = ($('nCode').value || '').replace(/[^0-9٠-٩]/g, ''); c = c.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); if (c.length < 4) { U.netMsg('اكتب الكود صح (٤ أرقام)'); return; } N.join(c); },
-      leave: function () { N.leave(); U.netMenu(); }
+      leave: function () { N.leave(); U.netMenu(back); },
+      back: function () { saveName(); U.close(); if (back) back(); }
     });
     function saveName() { var n = $('nName'); s.name = (n && n.value.trim()) || 'ابن المنطقة'; s.name = s.name.slice(0, 14); G.saveSettings(); }
   };
   // ---------- اختيار الشخصية ----------
   U.creator = function (done, editing) {
+    var orig = G.S.look ? Object.assign({}, G.S.look) : null;
     var L = Object.assign({ skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '', mus: '', body: 'normal' }, G.S.look || {});
     var BT = [['normal', 'عادي'], ['thin', 'رفيع'], ['fat', 'تخين'], ['muscle', 'معضّل']], MU = [['', 'من غير'], ['yes', 'شنب']];
     var SK = ['#e2b48e', '#d39b6e', '#b07a50', '#95623d', '#734a2c', '#55341f'];
@@ -359,7 +376,7 @@
       }).join('') + '</div>';
     }
     function draw() {
-      var h = '<h2>' + (editing ? 'غيّر شكلك' : 'اعمل شخصيتك') + '</h2>' + row('الجسم', 'body', BT) + row('لون البشرة', 'skin', SK, true) + row('الشعر', 'hairStyle', HS) + row('لون الشعر والحواجب', 'hair', HC, true) +
+      var h = '<h2>' + (editing ? 'غيّر شكلك<button class="back" id="crBack">رجوع</button>' : 'اعمل شخصيتك') + '</h2>' + row('الجسم', 'body', BT) + row('لون البشرة', 'skin', SK, true) + row('الشعر', 'hairStyle', HS) + row('لون الشعر والحواجب', 'hair', HC, true) +
         row('الحواجب', 'brows', BR) + row('الدقن', 'beard', BD) + row('الشنب', 'mus', MU) +
         '<div class="row" style="border:0;margin-top:10px"><button class="alt" id="crRnd">شكل عشوائي</button><button id="crGo">' + (editing ? 'حفظ' : 'ابدأ') + '</button></div>';
       $('createP').innerHTML = h; G.game.preview(L);
@@ -367,6 +384,7 @@
     $('createP').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return; G.audio.click();
       if (b.id === 'crGo') { G.S.look = L; done(L); return; }
+      if (b.id === 'crBack') { var o = orig || L; G.S.look = o; done(o); return; }
       if (b.id === 'crRnd') { L = { skin: G.pick(SK), hairStyle: G.pick(HS)[0], hair: G.pick(HC), brows: G.pick(BR)[0], beard: G.pick(BD)[0], mus: G.pick(MU)[0], body: G.pick(BT)[0] }; draw(); return; }
       var k = b.getAttribute('data-k'); if (k) { L[k] = b.getAttribute('data-v'); draw(); }
     };

@@ -520,7 +520,8 @@
   // زرار الرجوع في أندرويد
   G.renderInfo = function () { return renderer.info.render; };
   window.onAndroidBack = function () {
-    if (!$('modal').classList.contains('hide')) { G.ui.close(); return true; }
+    if (!$('modal').classList.contains('hide')) { G.ui.back(); return true; }
+    if (!$('create').classList.contains('hide') && $('crBack')) { G.ui.back(); return true; }
     if (!$('dlg').classList.contains('hide')) return true;
     if (game.mode === 'play') { G.ui.pause(); return true; }
     return false;
