@@ -633,9 +633,9 @@
     var have = A.list.filter(function (a) { return a.role === 'gang' && !a.dead(); });
     have.forEach(function (a) { a.leaving = false; a.target = victim; a.remoteId = remoteId; a.calledT = G.time; });
     var need = n - have.length; if (need <= 0) return;
-    var sp = gangSpots(c, need), first = !have.length;
+    var sp = gangSpots(c, need);
     for (var i = 0; i < need; i++) { var g = gangMember(sp[i].x, sp[i].z); g.target = victim; g.remoteId = remoteId; g.calledT = G.time; }
-    if (first) G.ui.toast('العصابة جاية من كل حتة!');
+
   };
   A.clearGang = function () { for (var k = A.list.length - 1; k >= 0; k--) if (A.list[k].role === 'gang') A.list[k].remove(); };
   // ---------- عيال بيلعبوا كورة ----------

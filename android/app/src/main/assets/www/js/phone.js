@@ -7,7 +7,7 @@
   Ph.msg = function (from, text, quiet) {
     var m = G.S.msgs || (G.S.msgs = []);
     m.unshift({ f: from, t: text, h: G.S.time, r: false }); if (m.length > 40) m.pop();
-    if (!quiet) { G.ui.notif(from, text); G.audio.click(); }
+    if (!quiet) G.audio.click();
     Ph.badge();
   };
   Ph.badge = function () {
@@ -41,7 +41,7 @@
   function screen(title, body, back) {
     var wasPhone = $('modalP').classList.contains('phone');
     G.ui.modal('<div class="ph-bar"><span>' + clock() + '</span><span class="ph-isl"></span><span class="ph-sig"><i></i><i></i><i></i><b></b></span></div>' +
-      '<div class="ph-top"><b>' + E(title) + '</b><button class="ph-back" data-a="' + (back ? 'home' : 'close') + '">رجوع</button></div>' +
+      '<div class="ph-top"><button class="ph-back" data-a="' + (back ? 'home' : 'close') + '">رجوع</button><b>' + E(title) + '</b></div>' +
       '<div class="ph-body' + (back ? '' : ' home') + '">' + body + '</div><button class="ph-home" data-a="close" aria-label="اقفل"></button>', Ph.acts);
     $('modalP').classList.add('phone'); $('modalP').classList.toggle('app', !!back);
     if (wasPhone) { var b = $('modalP').querySelector('.ph-body'); b.classList.add('slide'); }

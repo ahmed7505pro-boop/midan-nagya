@@ -213,8 +213,8 @@ button{min-height:36px;padding:6px 12px;font-size:14px;border-radius:12px}
 input[type=text]{font-size:14px;padding:5px 8px;width:130px}
 input[type=range]{width:120px}
 .close{margin-top:8px;min-height:36px}
-.pnl-back{position:sticky;top:0;float:left;z-index:3;min-height:32px!important;padding:3px 16px!important;font-size:13.5px!important;margin:0 0 4px 8px}
-html.en .pnl-back{float:right;margin:0 8px 4px 0}
+.pnl-back{position:sticky;top:0;float:right;z-index:3;min-height:32px!important;padding:3px 16px!important;font-size:13.5px!important;margin:0 0 4px 10px}
+.pnl-back+h2{justify-content:flex-start}
 .pgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 0}
 .pgrid button{min-height:40px}
 .pgrid button:first-child{grid-column:1/-1}
@@ -230,7 +230,10 @@ html.en .pnl-back{float:right;margin:0 8px 4px 0}
 #modalP.phone{width:min(270px,62vw);height:min(86vh,470px);border-radius:30px;border-width:6px}
 .ph-bar{padding:6px 14px 2px;font-size:11px}.ph-isl{width:54px;height:14px}
 .ph-top{padding:2px 10px 6px}
-.ph-top b{font-size:14px}
+.ph-top b{font-size:14px;text-align:right}
+.ph-top{direction:rtl}
+html.en .ph-top b{direction:ltr;text-align:right}
+html.en .pnl-back+h2{direction:ltr}
 .ph-back{width:auto;min-height:30px!important;padding:2px 14px!important;border-radius:15px;background:linear-gradient(180deg,#fffaf0,#ece3d0)!important;color:#1b1714!important;font-size:13px!important;transform:none!important;box-shadow:0 2px 0 #a8998a!important}
 .ph-body{padding:6px 10px 16px}
 .ph-body .row{padding:6px 9px}
