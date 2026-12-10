@@ -16,49 +16,74 @@
     if (!N.active()) { el.textContent = ''; return; }
     var names = [G.settings.name || 'إنت'];
     Object.keys(N.remotes).forEach(function (k) { names.push(N.remotes[k].name || 'لاعب'); });
-    el.textContent = ar('الأوضة ' + code + ' — ' + names.length + '/' + MAX + ': ') + names.join('، ');
+    el.textContent = ar((pub ? 'السيرفر ' + roomName() : 'الأوضة ' + code) + ' — ' + names.length + '/' + MAX + ': ') + names.join('، ');
   }
   function noLib() { if (typeof Peer === 'undefined') { setStatus('مكتبة الاتصال مش موجودة'); return true; } return false; }
 
-  N.host = function () {
-    if (noLib()) return; N.leave();
-    code = String(Math.floor(1000 + Math.random() * 9000));
-    isHost = true; setStatus('بعمل الأوضة...');
+  // pub: السيرفر العام — أوض ثابتة (عام ١، عام ٢...) وأول واحد يدخل بيبقى هو اللي شايلها
+  var pub = 0, PUBMAX = 12, tries = 0;
+  function roomName() { return pub ? 'العام ' + pub : code; }
+  N.host = function (fixed) {
+    if (noLib()) return; var keepPub = pub; N.leave(true); pub = keepPub;
+    code = fixed || String(Math.floor(1000 + Math.random() * 9000));
+    isHost = true; setStatus(pub ? 'بدخل السيرفر العام...' : 'بعمل الأوضة...');
     try { peer = new Peer(PREFIX + code, opts()); } catch (e) { setStatus('معرفتش أعمل أوضة'); return; }
-    peer.on('open', function (id) { myId = id; opened = true; setStatus('الأوضة جاهزة! الكود: ' + code.split('').map(function (d) { return G.num(+d); }).join('') + ' — ابعته لصحابك'); });
+    peer.on('open', function (id) {
+      myId = id; opened = true; tries = 0;
+      setStatus(pub ? 'إنت في السيرفر العام (' + roomName() + ') — أي حد هيدخل هيقابلك' : 'الأوضة جاهزة! الكود: ' + code.split('').map(function (d) { return G.num(+d); }).join('') + ' — ابعته لصحابك');
+    });
     peer.on('connection', function (c) {
       c.on('open', function () {
         if (Object.keys(conns).length >= MAX - 1) { c.send({ t: 'full' }); setTimeout(function () { c.close(); }, 400); return; }
-        conns[c.peer] = c; G.ui.toast('واحد صاحبك دخل الأوضة');
+        conns[c.peer] = c; G.ui.toast(pub ? 'لاعب جديد دخل السيرفر' : 'واحد صاحبك دخل الأوضة');
       });
       c.on('data', function (m) { onHostData(c, m); });
       c.on('close', function () { delete conns[c.peer]; delete states[c.peer]; dropRemote(c.peer); });
     });
     peer.on('error', function (e) {
-      if (e.type === 'unavailable-id') { N.host(); return; }
+      if (e.type === 'unavailable-id') { if (pub) { retryPub(false); return; } N.host(); return; }
       opened = false; renderList();
       setStatus(e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' ? 'مفيش نت أو سيرفر الاتصال مش متاح' : 'حصلت مشكلة في الاتصال');
     });
   };
   N.join = function (c) {
-    if (noLib()) return; N.leave();
-    code = c; isHost = false; setStatus('بدخل الأوضة ' + c + '...');
+    if (noLib()) return; var keepPub = pub; N.leave(true); pub = keepPub;
+    code = c; isHost = false; setStatus(pub ? 'بدور على لاعبين في السيرفر العام...' : 'بدخل الأوضة ' + c + '...');
     try { peer = new Peer(opts()); } catch (e) { setStatus('معرفتش أتصل'); return; }
+    var me = peer;
     peer.on('open', function (id) {
       myId = id; opened = true;
       var hc = peer.connect(PREFIX + c, { serialization: 'json', reliable: false });
-      hc.on('open', function () { hostConn = hc; setStatus('دخلت الأوضة ' + c); G.ui.toast('دخلت أوضة صحابك'); });
+      hc.on('open', function () { hostConn = hc; tries = 0; setStatus(pub ? 'دخلت السيرفر العام (' + roomName() + ')' : 'دخلت الأوضة ' + c); G.ui.toast(pub ? 'دخلت السيرفر العام' : 'دخلت أوضة صحابك'); });
       hc.on('data', onClientData);
-      hc.on('close', function () { hostConn = null; clearRemotes(); setStatus('الأوضة اتقفلت'); });
-      setTimeout(function () { if (!hostConn && peer) setStatus('مش لاقي الأوضة دي.. اتأكد من الكود'); }, 9000);
+      hc.on('close', function () {
+        hostConn = null; clearRemotes();
+        // اللي كان شايل الأوضة خرج: حد فينا ياخد مكانه
+        if (pub && peer === me) { setStatus('بنقل لسيرفر تاني...'); setTimeout(function () { if (pub && peer === me) N.joinPublic(true); }, 500 + Math.random() * 2500); }
+        else setStatus('الأوضة اتقفلت');
+      });
+      setTimeout(function () { if (!hostConn && peer === me) { if (pub) retryPub(true); else setStatus('مش لاقي الأوضة دي.. اتأكد من الكود'); } }, 7000);
     });
     peer.on('error', function (e) {
+      if (pub && e.type === 'peer-unavailable') { N.host(code); return; } // مفيش حد شايل الأوضة: أشيلها أنا
       setStatus(e.type === 'peer-unavailable' ? 'مش لاقي الأوضة دي.. اتأكد من الكود' : e.type === 'network' || e.type === 'server-error' ? 'مفيش نت أو سيرفر الاتصال مش متاح' : 'حصلت مشكلة في الاتصال');
     });
   };
-  N.leave = function () {
+  function retryPub(next) {
+    if (++tries > 20) { setStatus('السيرفر العام مش متاح دلوقتي.. جرّب كمان شوية'); return; }
+    if (next) pub = pub % PUBMAX + 1;
+    setTimeout(function () { N.join('pub' + pub); }, 300 + Math.random() * 700);
+  }
+  // زرار "العب أونلاين مع الكل"
+  N.joinPublic = function (again) {
+    if (!again) tries = 0;
+    pub = pub || 1; N.join('pub' + pub);
+  };
+  N.isPublic = function () { return !!pub; };
+  N.leave = function (keep) {
     if (peer) { try { peer.destroy(); } catch (e) {} }
     peer = null; opened = false; hostConn = null; conns = {}; states = {}; isHost = false; st = ''; clearRemotes(); renderList();
+    if (!keep) pub = 0;
   };
 
   function onHostData(c, m) {
@@ -71,7 +96,7 @@
   }
   function onClientData(m) {
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'full') { setStatus('الأوضة مليانة (٨ لاعبين)'); N.leave(); return; }
+    if (m.t === 'full') { if (pub) { retryPub(true); return; } setStatus('الأوضة مليانة (٨ لاعبين)'); N.leave(); return; }
     if (m.t === 'all' && m.l) {
       var seen = {};
       Object.keys(m.l).forEach(function (id) { if (id === myId) return; seen[id] = 1; applyState(id, clean(m.l[id])); });
