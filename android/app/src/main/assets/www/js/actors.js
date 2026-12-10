@@ -353,7 +353,9 @@
     }
     this.cd = W.cd; this.aimT = 0.6; this.atkCount = (this.atkCount || 0) + 1;
     var self = this, p = this.root.position, best = null, bd = 1e9;
-    A.list.forEach(function (t) {
+    if (self.kind === 'guard') {
+      var gt = self.target; if (gt && !gt.dead() && G.dist2(gt.root.position.x, gt.root.position.z, p.x, p.z) <= W.range && A.clearLine(p.x, p.z, gt.root.position.x, gt.root.position.z)) best = gt;
+    } else A.list.forEach(function (t) {
       if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid' || t.kind === 'guard') return;
       if (self.kind !== 'player' && t.kind !== 'player') return;
       var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
@@ -469,15 +471,15 @@
     var p = A.sidewalkPoint(near, 70);
     var a = new Actor({ kind: 'resident', x: p.x, z: p.z, look: G.pick(RES_LOOKS), hp: 60 });
     a.target = A.sidewalkPoint(a.root.position, 35);
-    a.onHit = function (from) { this.fleeT = 8; if (from === G.player && G.S.wantedLv === 0) G.game.crime(1, 'ضربت حد من أهل المنطقة'); };
-    a.onDie = function (from) { if (from === G.player) { G.game.crime(2, 'قتلت واحد من أهل المنطقة!', 0.35); G.S.rep = Math.max(0, G.S.rep - 2); } };
+    a.onHit = function (from) { this.fleeT = 8; this.giveT = 0; this.heldT = 0; if (this.carHitT === G.time) return; if (from === G.player && G.S.wantedLv === 0) G.game.crime(1, 'ضربت حد من أهل المنطقة'); };
+    a.onDie = function (from) { if (from === G.player && this.carHitT !== G.time) { G.game.crime(2, 'قتلت واحد من أهل المنطقة!', 0.35); G.S.rep = Math.max(0, G.S.rep - 2); } };
     return a;
   };
   A.spawnPolice = function (x, z, chase) {
     var a = new Actor({ kind: 'police', x: x, z: z, hp: 110, weapon: 'shoma', dmgMul: 0.3, look: { shirt: '#f2f0ea', pants: '#1b2340', cap: '#1b2340', mustache: true, shoes: '#111' } });
     a.chase = !!chase; a.patrol = { x: x, z: z };
-    a.onHit = function (from) { if (from === G.player) G.game.crime(1, 'ضربت عسكري!'); };
-    a.onDie = function (from) { if (from === G.player) G.game.crime(2, 'قتلت عسكري!'); };
+    a.onHit = function (from) { if (from === G.player && this.carHitT !== G.time) G.game.crime(1, 'ضربت عسكري!'); };
+    a.onDie = function (from) { if (from === G.player && this.carHitT !== G.time) G.game.crime(2, 'قتلت عسكري!'); };
     return a;
   };
   A.spawnGang = function (x, z, boss, name) {
@@ -504,7 +506,13 @@
       if (dp > 110 && a.kind === 'resident') { a.remove(); A.spawnResident(pp); continue; }
       a.speed = 0;
       if (a.kind === 'resident') {
-        if (a.heldT > 0) { a.heldT -= dt; a.face(pp.x, pp.z, dt * 6); if (a.heldT <= 0) { a.mugged = true; a.fleeT = 9; G.game.mugPay(a); } }
+        if (a.heldT > 0) { a.heldT -= dt; a.face(pp.x, pp.z, dt * 6); a.model.rotation.z = Math.sin(G.time * 45) * 0.035; if (a.heldT <= 0) { a.model.rotation.z = 0; a.giveT = 4; } }
+        else if (a.giveT > 0) {
+          // المواطن قلقان وجاي يدّيك الفلوس
+          a.giveT -= dt; a.face(pp.x, pp.z, dt * 8);
+          if (dp > 1.1 && a.giveT > 0) a.speed = 1.7;
+          else { a.giveT = 0; a.mugged = true; a.fleeT = 9; G.game.mugPay(a); }
+        }
         else if (a.fleeT > 0) { a.fleeT -= dt; a.yaw = G.angLerp(a.yaw, Math.atan2(-dpx, -dpz), dt * 6); a.speed = 5.5; }
         else {
           var tx = a.target.x - p.x, tz = a.target.z - p.z, td = Math.sqrt(tx * tx + tz * tz);
@@ -533,8 +541,8 @@
         if (!thr) A.list.some(function (e) { if (!e.dead() && ((e.kind === 'gang' && e.aggro) || (e.kind === 'police' && e.chase)) && G.dist2(e.root.position.x, e.root.position.z, pp.x, pp.z) < 14) { thr = e; return true; } return false; });
         a.target = thr;
         if (pv) { a.root.visible = false; a.root.position.set(pp.x - Math.sin(pv.yaw) * 3, 0, pp.z - Math.cos(pv.yaw) * 3); continue; }
-        if (thr) { var tq = thr.root.position, tdx = tq.x - p.x, tdz = tq.z - p.z, td2 = Math.sqrt(tdx * tdx + tdz * tdz); a.yaw = G.angLerp(a.yaw, Math.atan2(tdx, tdz), dt * 8); if (td2 > 1.5) a.speed = 5; else if (Math.random() < dt * 1.8) a.attack(); }
-        else { var off = a.slot, fx2 = pp.x + Math.sin(P.yaw + Math.PI + off) * 2.2, fz2 = pp.z + Math.cos(P.yaw + Math.PI + off) * 2.2, gx = fx2 - p.x, gz = fz2 - p.z, gd = Math.sqrt(gx * gx + gz * gz); if (gd > 0.8) { a.yaw = G.angLerp(a.yaw, Math.atan2(gx, gz), dt * 6); a.speed = Math.min(6.5, gd * 1.5); } else a.face(pp.x + Math.sin(P.yaw) * 6, pp.z + Math.cos(P.yaw) * 6, dt * 3); if (dp > 40) { a.root.position.set(fx2, 0, fz2); } }
+        if (thr) { var tq = thr.root.position, tdx = tq.x - p.x, tdz = tq.z - p.z, td2 = Math.sqrt(tdx * tdx + tdz * tdz), gun = G.WEAP[a.weapon] && G.WEAP[a.weapon].gun; a.yaw = G.angLerp(a.yaw, Math.atan2(tdx, tdz), dt * 8); if (td2 > (gun ? 12 : 1.5) || (gun && !A.clearLine(p.x, p.z, tq.x, tq.z))) a.speed = 5; else if (Math.random() < dt * (gun ? 1.2 : 1.8)) a.attack(); }
+        else { var off = a.slot, fdd = a.followD || 2.2, fx2 = pp.x + Math.sin(P.yaw + Math.PI + off) * fdd, fz2 = pp.z + Math.cos(P.yaw + Math.PI + off) * fdd, gx = fx2 - p.x, gz = fz2 - p.z, gd = Math.sqrt(gx * gx + gz * gz); if (gd > 0.8) { a.yaw = G.angLerp(a.yaw, Math.atan2(gx, gz), dt * 6); a.speed = Math.min(6.5, gd * 1.5); } else a.face(pp.x + Math.sin(P.yaw) * 6, pp.z + Math.cos(P.yaw) * 6, dt * 3); if (dp > 40) { a.root.position.set(fx2, 0, fz2); } }
       } else if (a.kind === 'kid') {
         var bl = a.ball, bp = bl.mesh.position, bx = bp.x - p.x, bz = bp.z - p.z, bd = Math.sqrt(bx * bx + bz * bz);
         if (bd > 0.6) { a.yaw = G.angLerp(a.yaw, Math.atan2(bx, bz), dt * 6); a.speed = Math.min(4, 1.5 + bd); }
@@ -550,11 +558,25 @@
       a.animate(dt);
     }
   };
-  A.spawnGuard = function (i) {
-    var pp = G.player.root.position;
-    var g = new Actor({ kind: 'guard', x: pp.x - 2 + i, z: pp.z - 2, hp: 160, weapon: 'shoma', dmgMul: 1, look: { shirt: '#111', pants: '#111', body: 'muscle', hairStyle: 'buzz', skin: G.pick(['#8a5a3a', '#a8714a', '#55341f']) }, label: 'بودي جارد', labelColor: '#9be37a' });
-    g.slot = [-0.6, 0.6, 0][i % 3]; g.onDie = function () { G.S.guards = Math.max(0, (G.S.guards || 0) - 1); G.ui.toast('واحد من الحراسة وقع'); };
+  // الحراسة (البودي جارد) والعصابة: الاتنين بيمشوا وراك
+  A.GUARD_LV = [{ n: 'عادي', w: 'shoma', hp: 160 }, { n: 'سيوف', w: 'saif', hp: 200 }, { n: 'مسدسات', w: 'pistol', hp: 240 }];
+  var SLOTS = [[-0.55, 2.2], [0.55, 2.2], [-0.25, 3.3], [0.25, 3.3], [-0.9, 3.2], [0.9, 3.2], [0, 4.2]];
+  A.spawnGuard = function (i, gang) {
+    var pp = G.player.root.position, L = A.GUARD_LV[G.S.guardLv || 0], paid = !!G.S.gangPaid;
+    var o = gang ? { kind: 'guard', x: pp.x - 2 + i * 0.5, z: pp.z - 2, hp: paid ? 200 : 130, weapon: paid ? 'sanga' : 'khashaba', dmgMul: paid ? 1.3 : 1, look: { shirt: G.pick(['#7a2d2d', '#2d4a7a', '#5a5a2d', '#333']), pants: '#2b2b33', body: G.pick(['normal', 'thin', 'muscle']), hairStyle: G.pick(['short', 'side', 'curly']), cap: G.pick(['', '#111', '#c8442e']), skin: G.pick(['#b07a50', '#8a5a3a', '#c99a6e']) } }
+      : { kind: 'guard', x: pp.x - 2 + i, z: pp.z - 2, hp: L.hp, weapon: L.w, dmgMul: 1, look: { shirt: '#111', pants: '#111', body: 'muscle', hairStyle: 'buzz', skin: G.pick(['#8a5a3a', '#a8714a', '#55341f']) } };
+    var g = new Actor(o); g.role = gang ? 'gang' : 'guard';
+    var all = A.list.filter(function (a) { return a.kind === 'guard'; }), s = SLOTS[(all.length - 1) % SLOTS.length]; g.slot = s[0]; g.followD = s[1];
+    g.onDie = function () {
+      if (gang) { G.S.gang = Math.max(0, (G.S.gang || 0) - 1); G.ui.toast('واحد من عصابتك وقع'); }
+      else { G.S.guards = Math.max(0, (G.S.guards || 0) - 1); G.ui.toast('واحد من الحراسة وقع'); }
+    };
     return g;
+  };
+  A.respawnFollowers = function () {
+    A.clearKind('guard');
+    for (var i = 0; i < (G.S.guards || 0); i++) A.spawnGuard(i, false);
+    for (var j = 0; j < (G.S.gang || 0); j++) A.spawnGuard(j, true);
   };
   // ---------- عيال بيلعبوا كورة ----------
   A.balls = [];

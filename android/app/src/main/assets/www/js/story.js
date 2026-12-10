@@ -270,7 +270,7 @@
     if (m.id === 'drug') money = 0;
     if (money) { G.S.money += money; msg.push('+' + G.num(money) + ' ج'); }
     if (r.rep) { G.S.rep = Math.min(100, G.S.rep + r.rep); msg.push('سمعة +' + G.num(r.rep)); }
-    if (r.weapon && G.S.weapons.indexOf(r.weapon) < 0) { G.S.weapons.push(r.weapon); msg.push('خدت ' + G.WEAP[r.weapon].name); }
+    if (r.weapon && G.S.weapons.indexOf(r.weapon) < 0) { G.S.weapons.push(r.weapon); if (G.S.quick && G.S.quick.length < 3) G.S.quick.push(r.weapon); msg.push('خدت ' + G.WEAP[r.weapon].name); }
     G.audio.coin(); G.ui.big(m.ending ? 'بقيت كبير ميدان نجيّة!' : 'المهمة خلصت', 2500); G.ui.toast(msg.join('  ·  '), 3500);
     G.save(true);
     if (m.id === 'm1') setTimeout(function () { G.ui.toast('عبده عايزك.. كلّمه على الدكة', 3500); }, 2600);

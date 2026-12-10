@@ -36,6 +36,8 @@
     if (c === 'groom') a.push(['jobs', 'شغلانات', '#e9b20e', 'شغل']);
     if (c === 'dealer') { a.push(['drug', 'البضاعة', '#7a2d5a', 'بضاعة']); a.push(['guard', 'الحراسة', '#444', 'حماية']); }
     a.push(['houses', 'بيوت فاضية', '#c8442e', 'بيوت']);
+    a.push(['gang', 'العصابة', '#a3521f', 'عصابة']);
+    a.push(['estate', 'عقارات', '#2a7d8c', 'عقار']);
     return a;
   }
   Ph.open = function () {
@@ -84,10 +86,63 @@
     dropOrder: function () { dropOrder(); drugScreen(); },
     guard: function () { guardScreen(); },
     hire: function () {
-      if ((G.S.guards || 0) >= 3) return; if (G.S.money < 1500) { G.ui.toast('الحارس بـ١٥٠٠ ج'); return; }
-      G.S.money -= 1500; G.S.guards = (G.S.guards || 0) + 1; G.actors.spawnGuard(G.S.guards - 1); G.audio.ok(); guardScreen();
+      if ((G.S.guards || 0) >= GMAX) return; if (G.S.money < 1500) { G.ui.toast('الحارس بـ١٥٠٠ ج'); return; }
+      G.S.money -= 1500; G.S.guards = (G.S.guards || 0) + 1; G.actors.respawnFollowers(); G.audio.ok(); guardScreen();
     },
-    fire: function () { G.actors.clearKind('guard'); G.S.guards = 0; guardScreen(); }
+    upGuard: function () {
+      var lv = G.S.guardLv || 0, c = UP[lv + 1]; if (!c || G.S.money < c) return;
+      G.S.money -= c; G.S.guardLv = lv + 1; G.actors.respawnFollowers(); G.audio.ok();
+      G.ui.toast('الحراسة بقت ماسكة ' + G.actors.GUARD_LV[lv + 1].n); guardScreen();
+    },
+    fire: function () { G.S.guards = 0; G.actors.respawnFollowers(); guardScreen(); },
+    // ---------- العصابة ----------
+    gang: function () { gangScreen(); },
+    recruit: function () {
+      if ((G.S.gang || 0) >= 3) return; if (G.S.money < 800) { G.ui.toast('محتاج ٨٠٠ ج'); return; }
+      G.S.money -= 800; G.S.gang = (G.S.gang || 0) + 1; G.actors.respawnFollowers(); G.audio.ok(); gangScreen();
+    },
+    paySal: function () { G.S.gangPaid = !G.S.gangPaid; G.actors.respawnFollowers(); G.ui.toast(G.S.gangPaid ? 'هتدفع رواتب كل يوم.. الرجالة بقوا أقوى ومعاهم سِنَج' : 'وقفت الرواتب.. ممكن حد منهم يسيبك'); gangScreen(); },
+    disband: function () { G.S.gang = 0; G.actors.respawnFollowers(); gangScreen(); },
+    // ---------- العقارات ----------
+    estate: function () { estateScreen(); },
+    buyEst: function (k) {
+      var e = Ph.ESTATE.filter(function (x) { return x.k === k; })[0]; G.S.estates = G.S.estates || {};
+      if (!e || G.S.money < e.p) return; G.S.money -= e.p; G.S.estates[k] = (G.S.estates[k] || 0) + 1; G.audio.coin();
+      G.ui.toast('اشتريت ' + e.n + '! هيجيلك ' + G.num(e.inc) + ' ج كل يوم'); G.save(true); estateScreen();
+    }
+  };
+  var GMAX = 4, UP = [0, 6000, 15000];
+  Ph.ESTATE = [
+    { k: 'room', n: 'أوضة فوق السطح', p: 8000, inc: 300 },
+    { k: 'flat', n: 'شقة في نجيّة', p: 25000, inc: 1000 },
+    { k: 'shop', n: 'محل في السوق', p: 60000, inc: 2500 },
+    { k: 'kiosk', n: 'كشك على الناصية', p: 90000, inc: 3800 },
+    { k: 'cafe', n: 'قهوة', p: 150000, inc: 6500 },
+    { k: 'bld', n: 'عمارة ٥ أدوار', p: 400000, inc: 18000 }
+  ];
+  function estateScreen() {
+    var E2 = G.S.estates || {}, tot = 0; Ph.ESTATE.forEach(function (e) { tot += (E2[e.k] || 0) * e.inc; });
+    screen('عقارات', '<p>كل عقار بيجيبلك فلوس كل يوم في اللعبة (كل ١٠ دقايق تقريبًا). دخلك دلوقتي: ' + G.num(tot) + ' ج في اليوم.</p>' +
+      Ph.ESTATE.map(function (e) { var n = E2[e.k] || 0; return '<div class="row"><div class="info">' + E(e.n) + '<small>بيجيب ' + G.num(e.inc) + ' ج في اليوم' + (n ? ' — معاك ' + G.num(n) : '') + '</small></div><button data-a="buyEst" data-i="' + e.k + '"' + (G.S.money < e.p ? ' disabled' : '') + '>' + G.num(e.p) + ' ج</button></div>'; }).join(''), true);
+  }
+  function gangScreen() {
+    var n = G.S.gang || 0, sal = n * 400;
+    screen('العصابة', '<p>اعمل عصابتك: لحد ٣ رجالة بيمشوا وراك ويضربوا معاك. لو دفعت رواتب بيبقوا أقوى ومعاهم سِنَج، ولو مادفعتش ممكن حد يسيبك.</p>' +
+      '<div class="row"><div class="info">معاك<small>' + G.num(n) + ' من ٣</small></div></div>' +
+      '<div class="row"><div class="info">ضم واحد للعصابة<small>٨٠٠ ج مرة واحدة</small></div><button data-a="recruit"' + (n >= 3 || G.S.money < 800 ? ' disabled' : '') + '>ضمّه</button></div>' +
+      '<div class="row"><div class="info">الرواتب<small>' + (G.S.gangPaid ? 'شغالة: ' + G.num(sal) + ' ج كل يوم (٤٠٠ للواحد)' : 'مش بتدفع رواتب') + '</small></div><button ' + (G.S.gangPaid ? 'class="red" ' : '') + 'data-a="paySal">' + (G.S.gangPaid ? 'وقّف الرواتب' : 'ادفع رواتب') + '</button></div>' +
+      (n ? '<div class="row"><div class="info">فُض العصابة</div><button class="red" data-a="disband">فضّها</button></div>' : ''), true);
+  }
+  // يوم جديد في اللعبة: دخل العقارات ورواتب العصابة
+  Ph.newDay = function () {
+    var E2 = G.S.estates || {}, inc = 0; Ph.ESTATE.forEach(function (e) { inc += (E2[e.k] || 0) * e.inc; });
+    if (inc) { G.S.money += inc; Ph.msg('العقارات', 'إيجار النهارده وصل: ' + G.num(inc) + ' ج.'); G.audio.coin(); }
+    var n = G.S.gang || 0; if (!n) return;
+    if (G.S.gangPaid) {
+      var sal = n * 400;
+      if (G.S.money >= sal) { G.S.money -= sal; Ph.msg('العصابة', 'الرجالة قبضوا ' + G.num(sal) + ' ج.. وشاكرين.'); }
+      else { G.S.gangPaid = false; G.actors.respawnFollowers(); Ph.msg('العصابة', 'معاكش فلوس للرواتب، فوقّفناها.'); }
+    } else if (Math.random() < 0.35) { G.S.gang = n - 1; G.actors.respawnFollowers(); Ph.msg('العصابة', 'واحد من الرجالة مشي.. قال مفيش فلوس مفيش شغل.'); }
   };
 
   // ---------- أوبر ----------
@@ -137,14 +192,15 @@
   var NAMES = ['أبو كريم', 'شادي', 'تيتو', 'الواد بيبو', 'كوكو', 'عصام', 'حودة', 'سيكا', 'ميشو', 'زيكا'];
   Ph.orders = []; var orderT = 5, active = null;
   function newOrder() {
-    var sp = G.pick(G.world.alleySpots.concat([G.actors.sidewalkPoint(), G.actors.sidewalkPoint()])), q = 5 + Math.floor(Math.random() * 12) * 5;
-    return { n: G.pick(NAMES), x: sp.x, z: sp.z, q: q, p: 110 + Math.floor(Math.random() * 8) * 10 };
+    var sp = G.pick(G.world.alleySpots.concat([G.actors.sidewalkPoint(), G.actors.sidewalkPoint()])), q = G.pick([100, 150, 200, 250, 300]);
+    var tot = 20000 + Math.floor(Math.random() * 31) * 1000;
+    return { n: G.pick(NAMES), x: sp.x, z: sp.z, q: q, p: Math.round(tot / q) };
   }
   function updateOrders(dt) {
     if (G.S.career !== 'dealer' || G.game.mode !== 'play') return;
     if (!G.S.hagMsg) { G.S.hagMsg = 1; Ph.msg('عم شوقي', 'سمعت إنك بتسرق بيوت كمان.. هات المسروقات عندي في المخزن، ولو معاك ٥ وحدات بضاعة ادّيهوملي وأنا أديك سعر أعلى.'); }
     orderT -= dt;
-    if (orderT <= 0) { orderT = 80; if (Ph.orders.length < 3) { var o = newOrder(); Ph.orders.push(o); Ph.msg('البضاعة', o.n + ' عايز ' + o.q + ' وحدة بـ' + o.p + ' ج للوحدة.'); } }
+    if (orderT <= 0) { orderT = 40; if (Ph.orders.length < 5) { var o = newOrder(); Ph.orders.push(o); Ph.msg('البضاعة', o.n + ' عايز ' + o.q + ' وحدة بـ' + o.p + ' ج للوحدة.'); } }
     if (active) {
       var pp = G.player.root.position, b = active.buyer.root.position;
       if (!G.story.active) G.story.setMarker(b.x, b.z, 0xb05cff);
@@ -160,7 +216,8 @@
     var h = '<div class="row"><div class="info">البضاعة اللي معاك<small>' + G.num(G.S.stock || 0) + ' وحدة</small></div></div>' +
       '<div class="row"><div class="info">اشتري ١٠ وحدات<small>١٠ ج للوحدة</small></div><button data-a="buyStock" data-i="10">١٠٠ ج</button></div>' +
       '<div class="row"><div class="info">اشتري ٥٠ وحدة<small>١٠ ج للوحدة</small></div><button data-a="buyStock" data-i="50">٥٠٠ ج</button></div>' +
-      '<div class="row"><div class="info">اشتري ١٠٠ وحدة<small>١٠ ج للوحدة</small></div><button data-a="buyStock" data-i="100">١٬٠٠٠ ج</button></div><h3>الطلبات</h3>';
+      '<div class="row"><div class="info">اشتري ١٠٠ وحدة<small>١٠ ج للوحدة</small></div><button data-a="buyStock" data-i="100">١٬٠٠٠ ج</button></div>' +
+      '<div class="row"><div class="info">اشتري ٣٠٠ وحدة<small>١٠ ج للوحدة</small></div><button data-a="buyStock" data-i="300">٣٬٠٠٠ ج</button></div><h3>الطلبات</h3>';
     if (active) h += '<div class="row"><div class="info">شغال على طلب ' + E(active.n) + '<small>' + G.num(active.q) + ' وحدة — العلامة البنفسجي على الخريطة</small></div><button class="red" data-a="dropOrder">الغي</button></div>';
     else if (!Ph.orders.length) h += '<p>مفيش طلبات دلوقتي.. استنى شوية.</p>';
     else Ph.orders.forEach(function (o, i) { var ok = (G.S.stock || 0) >= o.q; h += '<div class="row"><div class="info">' + E(o.n) + '<small>' + G.num(o.q) + ' وحدة × ' + G.num(o.p) + ' = ' + G.num(o.q * o.p) + ' ج' + (ok ? '' : ' — معاكش كفاية') + '</small></div><button data-a="takeOrder" data-i="' + i + '"' + (ok ? '' : ' disabled') + '>وصّلها</button></div>'; });
@@ -178,9 +235,10 @@
 
   // ---------- الحراسة ----------
   function guardScreen() {
-    var n = G.S.guards || 0;
-    screen('الحراسة', '<p>بودي جارد بيمشي وراك ويضرب أي حد يقرّب منك. الحد ٣.</p><div class="row"><div class="info">معاك<small>' + G.num(n) + ' من ٣</small></div></div>' +
-      '<div class="row"><div class="info">أجّر حارس<small>١٬٥٠٠ ج</small></div><button data-a="hire"' + (n >= 3 || G.S.money < 1500 ? ' disabled' : '') + '>أجّر</button></div>' +
+    var n = G.S.guards || 0, lv = G.S.guardLv || 0, L = G.actors.GUARD_LV, nx = UP[lv + 1];
+    screen('الحراسة', '<p>بودي جارد بيمشي وراك ويضرب أي حد يقرّب منك. الحد ٤.</p><div class="row"><div class="info">معاك<small>' + G.num(n) + ' من ٤ — ماسكين: ' + E(L[lv].n) + '</small></div></div>' +
+      '<div class="row"><div class="info">أجّر حارس<small>١٬٥٠٠ ج</small></div><button data-a="hire"' + (n >= GMAX || G.S.money < 1500 ? ' disabled' : '') + '>أجّر</button></div>' +
+      (nx ? '<div class="row"><div class="info">طوّرهم: ' + E(L[lv + 1].n) + '<small>' + (lv === 0 ? 'سيوف بدل الشوم، وصحة أكتر' : 'مسدسات.. أقوى حاجة، بيضربوا من بعيد') + '</small></div><button data-a="upGuard"' + (G.S.money < nx ? ' disabled' : '') + '>' + G.num(nx) + ' ج</button></div>' : '<div class="row"><div class="info">الحراسة متطوّرة لآخر حاجة<small>ماسكين مسدسات</small></div></div>') +
       (n ? '<div class="row"><div class="info">اصرف الحراسة</div><button class="red" data-a="fire">اصرفهم</button></div>' : ''), true);
   }
 })();

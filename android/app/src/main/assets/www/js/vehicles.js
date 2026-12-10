@@ -176,7 +176,7 @@
         var ed = Math.sqrt(ex * ex + ez * ez);
         if (ed < T.r + T.len * 0.8) {
           if (a.kind === 'friend' || a.kind === 'sitter' || a.kind === 'kid' || a.kind === 'guard' || this !== Vh.cur) { a.move(ex / ed * 1.5, ez / ed * 1.5); continue; }
-          a.takeHit(Math.abs(this.speed) * 3, ex / ed, ez / ed, this === Vh.cur ? G.player : null); this.speed *= 0.7;
+          a.carHitT = G.time; a.takeHit(Math.abs(this.speed) * 3, ex / ed, ez / ed, this === Vh.cur ? G.player : null); this.speed *= 0.7;
         }
       }
     }
@@ -206,7 +206,7 @@
   };
   function aiDrive(v, dt) {
     var P = G.player, pp = P.root.position, p = v.root.position, tgt, limit = v.aiSpeed;
-    if (v.ai === 'police') { tgt = [pp.x, pp.z]; limit = v.T.max * 0.85; }
+    if (v.ai === 'police') { tgt = [pp.x, pp.z]; limit = Vh.cur ? v.T.max * 0.85 : 7; }
     else if (v.ai === 'uber') { tgt = [pp.x, pp.z]; limit = 9; }
     else if (v.ai === 'race') { tgt = v.racePts[v.wp]; limit = v.raceMax; }
     else {
@@ -229,7 +229,7 @@
       for (var i = 0; i < Vh.list.length && !block; i++) { var o = Vh.list[i]; if (o !== v && Math.abs(o.root.position.x - p.x) < 12 && Math.abs(o.root.position.z - p.z) < 12 && check(o.root.position)) block = true; }
       if (block) { thr = -1; limit = 0; }
     }
-    if ((v.ai === 'police' || v.ai === 'uber') && d < 5) thr = -0.5;
+    if ((v.ai === 'police' || v.ai === 'uber') && d < (v.ai === 'police' && !Vh.cur ? 7 : 5)) thr = -0.5;
     if (v.speed > limit) thr = -0.4;
     if (v.finished) thr = -1;
     v.physics(dt, thr, steer);

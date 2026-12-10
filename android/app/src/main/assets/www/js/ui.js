@@ -35,6 +35,7 @@
     if (last.a !== at) { $('ammo').textContent = at; $('ammo').classList.toggle('hide', !at); last.a = at; }
     var lv = (S.stolen || []).reduce(function (t, x) { return t + x.v; }, 0), lt = lv ? 'مسروقات: ' + G.num(lv) + ' ج' : '';
     if (last.l !== lt) { $('loot').textContent = lt; $('loot').classList.toggle('hide', !lt); last.l = lt; }
+    U.quick();
     var w = S.wantedLv; if (last.w !== w) { $('wanted').textContent = w ? '★'.repeat(w) + '☆'.repeat(5 - w) : ''; last.w = w; }
   };
 
@@ -193,11 +194,11 @@
     Object.keys(G.WEAP).forEach(function (k) {
       if (k === 'fist') return; var W = G.WEAP[k], has = G.S.weapons.indexOf(k) >= 0;
       h += '<div class="row"><div class="info">' + E(W.name) + '<small>' + (W.gun ? 'سلاح نار — مداه ' + G.num(W.range) + ' متر' : 'قوة الضربة ' + G.num(W.dmg)) + (has ? ' — معاك' : '') + '</small></div>' +
-        (G.S.career === 'dealer' && k !== 'matwa' ? '<button class="alt" disabled>ممنوع على الديلر</button>' : has ? '<button class="alt" data-a="eq" data-i="' + k + '">امسكها</button>' : '<button data-a="buy" data-i="' + k + '"' + (G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
+        (G.S.career === 'dealer' && k !== 'matwa' && k !== 'pistol' ? '<button class="alt" disabled>ممنوع على الديلر</button>' : has ? '<button class="alt" data-a="eq" data-i="' + k + '">امسكها</button>' : '<button data-a="buy" data-i="' + k + '"' + (G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
       if (W.gun && has) h += '<div class="row"><div class="info">طلقات ' + E(W.name) + '<small>معاك ' + G.num((G.S.ammo || {})[k] || 0) + ' — العلبة فيها ' + G.num(W.ammo) + '</small></div><button data-a="ammo" data-i="' + k + '"' + (G.S.money < W.ammoPrice ? ' disabled' : '') + '>' + G.num(W.ammoPrice) + ' ج</button></div>';
     });
     U.modal(h + CLOSE, {
-      buy: function (k) { var W = G.WEAP[k]; if (G.S.money < W.price) return; G.S.money -= W.price; G.S.weapons.push(k); if (W.gun) { G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; } G.game.equip(k); G.audio.coin(); U.toast('خدت ' + W.name + ' وبقت في إيدك'); U.secret(title); },
+      buy: function (k) { var W = G.WEAP[k]; if (G.S.money < W.price) return; G.S.money -= W.price; G.S.weapons.push(k); if (G.S.quick && G.S.quick.length < 3) G.S.quick.push(k); if (W.gun) { G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; } G.game.equip(k); G.audio.coin(); U.toast('خدت ' + W.name + ' وبقت في إيدك'); U.secret(title); },
       ammo: function (k) { var W = G.WEAP[k]; if (G.S.money < W.ammoPrice) return; G.S.money -= W.ammoPrice; G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; G.audio.coin(); U.secret(title); },
       haggle: function () {
         if ((G.S.stock || 0) < 5) return;
@@ -236,14 +237,37 @@
       }
     });
   };
+  // ---------- شريط الأسلحة السريع (٣ تحت الشاشة) ----------
+  function quickList() {
+    var S = G.S, ok = function (k) { return S.weapons.indexOf(k) >= 0 && (S.career !== 'dealer' || k === 'matwa' || k === 'pistol'); }, q = (S.quick || []).filter(ok);
+    if (!S.quick) S.weapons.forEach(function (k) { if (q.length < 3 && k !== 'fist' && ok(k)) q.push(k); });
+    S.quick = q; return q;
+  }
+  var lastQ = '';
+  U.quick = function () {
+    var q = quickList(), hide = !G.player || !!G.veh.cur || G.game.mode !== 'play' || !q.length, key = q.join(',') + '|' + G.S.equipped + '|' + hide;
+    if (key === lastQ) return; lastQ = key;
+    var el = $('quick'); el.classList.toggle('hide', hide); if (hide) return;
+    el.innerHTML = q.map(function (k) { return '<button data-k="' + k + '" class="' + (G.S.equipped === k ? 'on' : '') + '">' + E(G.WEAP[k].name) + '</button>'; }).join('');
+  };
+  $('quick').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return; G.audio.click();
+    var k = b.getAttribute('data-k'); G.game.equip(G.S.equipped === k ? 'fist' : k); lastQ = ''; U.quick();
+  });
   U.inventory = function () {
-    var h = '<h2>الشنطة</h2><p>اختار العِدّة اللي في إيدك. السلاح الأقوى بينزّل صحة أكتر.</p><div>';
+    var q = quickList();
+    var h = '<h2>الشنطة</h2><p>اختار العِدّة اللي في إيدك. وتقدر تحط ٣ أسلحة تحت الشاشة تبدّل بينهم بسرعة.</p>';
     G.S.weapons.forEach(function (k) {
-      var W = G.WEAP[k];
-      h += '<button class="item' + (G.S.equipped === k ? ' on' : '') + ' alt" data-a="eq" data-i="' + k + '">' + E(W.name) + '<small>' + (W.gun ? 'طلقات ' + G.num((G.S.ammo || {})[k] || 0) : 'قوة ' + G.num(W.dmg)) + '</small></button>';
+      var W = G.WEAP[k], inQ = q.indexOf(k) >= 0;
+      h += '<div class="row"><div class="info">' + E(W.name) + (G.S.equipped === k ? ' — في إيدك' : '') + '<small>' + (W.gun ? 'طلقات ' + G.num((G.S.ammo || {})[k] || 0) : 'قوة ' + G.num(W.dmg)) + '</small></div>' +
+        (G.S.equipped === k ? '' : '<button data-a="eq" data-i="' + k + '">امسكه</button>') +
+        (k === 'fist' ? '' : '<button class="alt" data-a="qt" data-i="' + k + '"' + (!inQ && q.length >= 3 ? ' disabled' : '') + '>' + (inQ ? 'شيله من تحت' : 'حطه تحت') + '</button>') + '</div>';
     });
-    h += '</div><p>الصحة: ' + G.num(G.player.hp) + '٪ — الفلوس: ' + G.num(G.S.money) + ' ج</p>';
-    U.modal(h + CLOSE, { eq: function (k) { G.game.equip(k); U.inventory(); } });
+    h += '<p>الصحة: ' + G.num(G.player.hp) + '٪ — الفلوس: ' + G.num(G.S.money) + ' ج</p>';
+    U.modal(h + CLOSE, {
+      eq: function (k) { G.game.equip(k); U.inventory(); },
+      qt: function (k) { var q2 = quickList(), i = q2.indexOf(k); if (i >= 0) q2.splice(i, 1); else if (q2.length < 3) q2.push(k); lastQ = ''; U.quick(); U.inventory(); }
+    });
   };
   U.vehicles = function () {
     var g = G.world.places.garage, pp = G.player.root.position, near = G.dist2(pp.x, pp.z, g.x, g.z) < 12;
@@ -334,7 +358,7 @@
   // ---------- اختيار المهنة ----------
   U.CAREERS = {
     groom: { n: 'عريس جنة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. وتقدر تسرق البيوت وتثبّت الناس في الشارع.', c: '#2f8f5e' },
-    dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٣ بودي جارد. وتقدر تسرق بيوت، ولو معاك بضاعة تفاصل عم شوقي في المسروقات. عيبها: مش هتقدر تشيل غير مطوة، ومبتثبّتش حد في الشارع.', c: '#7a2d5a' },
+    dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٤ بودي جارد وتطوّرهم. وتقدر تسرق بيوت، ولو معاك بضاعة تفاصل عم شوقي في المسروقات. عيبها: مش هتقدر تشيل غير مطوة ومسدس.', c: '#7a2d5a' },
     sarsagy: { n: 'سرسجي', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه.', c: '#c8442e' }
   };
   U.career = function (done) {

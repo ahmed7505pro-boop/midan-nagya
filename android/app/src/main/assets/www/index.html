@@ -64,6 +64,9 @@ input[type=range]{width:160px}
 #acts #bJump{right:0;bottom:12px;background:rgba(155,227,122,.92)}
 #acts #bAim{right:118px;bottom:180px;background:rgba(242,240,234,.92)}
 #acts #bAim.on{background:#e8443a;color:#fff}
+#quick{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;direction:rtl}
+#quick button{width:62px;height:62px;border-radius:50%;padding:0;font-size:13px;line-height:1.15;background:rgba(30,30,30,.72);color:#fff;border:2px solid rgba(255,255,255,.35);box-shadow:none}
+#quick button.on{background:rgba(255,204,41,.95);color:#222;border-color:#fff}
 #cross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none}
 #cross:before,#cross:after{content:'';position:absolute;background:#fff;box-shadow:0 0 3px #000}
 #cross:before{left:16px;top:0;width:2px;height:34px}#cross:after{top:16px;left:0;height:2px;width:34px}
@@ -135,6 +138,7 @@ input[type=range]{width:160px}
   <div id="cross" class="hide"><i></i></div>
   <div id="joy"></div>
   <div id="knob"><i></i></div>
+  <div id="quick"></div>
   <div id="acts">
     <button id="bRun">جري</button>
     <button id="bInt">تفاعل</button>

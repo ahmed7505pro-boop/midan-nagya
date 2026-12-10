@@ -114,8 +114,9 @@
   };
   game.equip = function (k) {
     if (G.S.weapons.indexOf(k) < 0) k = 'fist';
-    if (G.S.career === 'dealer' && k !== 'fist' && k !== 'matwa') { if (G.ui && G.player) G.ui.toast('الديلر مايشيلش غير مطوة'); k = G.S.weapons.indexOf('matwa') >= 0 ? 'matwa' : 'fist'; }
+    if (G.S.career === 'dealer' && k !== 'fist' && k !== 'matwa' && k !== 'pistol') { if (G.ui && G.player) G.ui.toast('الديلر مايشيلش غير مطوة ومسدس'); k = G.S.weapons.indexOf('matwa') >= 0 ? 'matwa' : 'fist'; }
     G.S.equipped = k; G.player.weapon = k; G.actors.setWeapon(G.player.model, k);
+    if (G.ui && G.ui.quick) G.ui.quick();
   };
 
   // ---------- الشرطة والمخالفات ----------
@@ -141,17 +142,22 @@
     if (G.actors.list.some(function (a) { return a.kind === 'police' && !a.dead() && G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z) < rad; })) return true;
     return G.veh.policeCars.some(function (v) { return G.dist2(v.root.position.x, v.root.position.z, pp.x, pp.z) < rad + 10; });
   };
+  var lastCrimeT = -99, decayT = 0;
   game.crime = function (n, msg, report) {
     var seen = game.witnessed(n >= 2 ? 40 : 30);
     if (!seen && !(report && Math.random() < report) && G.S.wantedLv === 0) return;
     if (G.S.wantedLv === 0 && msg) G.ui.toast(msg + ' — الحكومة ورا منك!');
+    lastCrimeT = G.time; decayT = 0;
     game.setWanted(G.S.wantedLv + n);
   };
   function policeUpdate(dt) {
-    var lv = G.S.wantedLv; if (!lv) { bustT = 0; return; }
-    var P = G.player, pp = P.root.position, near = 999;
-    G.actors.list.forEach(function (a) { if (a.kind === 'police' && !a.ko()) near = Math.min(near, G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z)); });
+    var lv = G.S.wantedLv; if (!lv) { bustT = 0; if (G.veh.policeCars.length) G.veh.updatePolice(0); G.audio.siren(false); return; }
+    var P = G.player, pp = P.root.position, near = 999, foot = 999;
+    G.actors.list.forEach(function (a) { if (a.kind === 'police' && !a.ko()) { var d = G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z); near = Math.min(near, d); if (a.chase) foot = Math.min(foot, d); } });
     G.veh.policeCars.forEach(function (v) { near = Math.min(near, G.dist2(v.root.position.x, v.root.position.z, pp.x, pp.z) - 1.5); });
+    G.audio.siren(near < 60);
+    // النجوم بتقل لوحدها مع الوقت لو مفيش جرايم جديدة وماحدش ماسك فيك
+    if (G.time - lastCrimeT > 25 && foot > 6) { decayT += dt; if (decayT > 20) { decayT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تهدى' : 'الحكومة سابتك'); return; } }
     var v = G.veh.cur, slow = !v || Math.abs(v.speed) < 2;
     if (!P.ko() && slow && near < (v ? 3 : 1.3)) { bustT += dt; if (bustT > (v ? 3 : 2.2)) return game.busted(); }
     else bustT = Math.max(0, bustT - dt);
@@ -194,7 +200,7 @@
     if (v.ai === 'road') {
       if (v.aiDriver) { v.root.remove(v.aiDriver); v.aiDriver = null; }
       var r = G.actors.spawnResident(); r.root.position.set(v.root.position.x + 2, 0, v.root.position.z); r.fleeT = 8;
-      v.ai = null; game.crime(1, 'خطفت ' + v.T.name + '!');
+      v.ai = null; var pci = G.veh.policeCars.indexOf(v); if (pci >= 0) G.veh.policeCars.splice(pci, 1); game.crime(1, 'خطفت ' + v.T.name + '!');
     } else if (!v.owned && !v.friendly && !v.tag) { game.crime(1, 'سرقت ' + v.T.name + '!'); v.friendly = true; }
     G.veh.cur = v; P.inVeh = v; P.speed = 0; P.seatH = v.T.seat.y; P.atkT = -1; P.y = P.vy = 0;
     camDragT = 0; camYaw = v.yaw;
@@ -244,9 +250,9 @@
       var hs = G.world.houses[hi]; if (G.dist2(pp.x, pp.z, hs.x, hs.z) < 2.2) return G.S.robbed[hs.id] === G.S.days ? { k: 'locked', label: 'اتسرق' } : { k: 'house', h: hs, label: 'اكسر' };
     }
     var hb = G.world.places.homeBed; if (hb && G.dist2(pp.x, pp.z, hb.x, hb.z) < 2.6) return { k: 'bed', label: 'نام' };
-    if (G.S.career !== 'dealer') {
-      var mv = null, md = 2.3;
-      G.actors.list.forEach(function (a) { if (a.kind === 'resident' && !a.dead() && !a.mugged && !(a.heldT > 0)) { var d2 = G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z); if (d2 < md) { md = d2; mv = a; } } });
+    {
+      var mv = null, md = 2.6;
+      G.actors.list.forEach(function (a) { if (a.kind === 'resident' && !a.dead() && !a.mugged && !(a.heldT > 0) && !(a.giveT > 0)) { var d2 = G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z); if (d2 < md) { md = d2; mv = a; } } });
       if (mv) return { k: 'mug', a: mv, label: 'ثبّته' };
     }
     var v = G.veh.nearest(pp.x, pp.z, 2.6);
@@ -326,7 +332,7 @@
     setTimeout(function () { var c = G.world.collide(x, z, 0.4); G.player.root.position.set(c.x, 0, c.z); camInit = false; if (cb) cb(); G.ui.fade(false); game.mode = 'play'; if (title) G.ui.big(title, 1600); }, 1200);
   };
   game.mugPay = function (a) {
-    var m = 30 + Math.floor(Math.random() * 150); G.S.money += m; G.S.mugged = (G.S.mugged || 0) + 1; G.audio.coin();
+    var m = G.pick([300, 300, 400, 500, 500, 600]); G.S.money += m; G.S.mugged = (G.S.mugged || 0) + 1; G.audio.coin();
     G.ui.toast('خدت منه ' + G.num(m) + ' ج'); game.crime(1, 'ثبّت واحد في الشارع', 0.25);
   };
   function sleep() {
@@ -500,7 +506,7 @@
     G.actors.list.slice().forEach(function (a) { if (a.kind !== 'friend' && a.kind !== 'sitter' && a.kind !== 'kid') a.remove(); });
     G.veh.list.slice().forEach(function (v) { v.remove(); }); G.veh.policeCars = []; G.veh.cur = null; ownedVeh = null; game.ownedOut = -1;
     makePlayer(); spawnParked(); spawnPatrol(); populate(); G.phone.reset(); G.phone.badge();
-    for (var gi = 0; gi < (G.S.guards || 0); gi++) G.actors.spawnGuard(gi);
+    G.actors.respawnFollowers();
     G.S.wantedLv = 0; G.audio.siren(false);
   }
   $('mCont').onclick = function () { begin(false); };
@@ -542,7 +548,7 @@
       G.actors.update(dt); G.veh.update(dt);
     } else {
       if (!paused) {
-        var nt = G.S.time + dt * 24 / 600; if (nt >= 24) { G.S.days = (G.S.days || 0) + 1; } G.S.time = nt % 24;
+        var nt = G.S.time + dt * 24 / 600; if (nt >= 24) { G.S.days = (G.S.days || 0) + 1; G.phone.newDay(); } G.S.time = nt % 24;
         updatePlayer(dt); updateBreak(dt); updateRob(dt); G.phone.update(dt); G.actors.update(dt); G.actors.updateBalls(dt); G.actors.updateAnimals(dt); G.veh.update(dt); G.story.update(dt); policeUpdate(dt);
         hornT -= dt; if (hornT <= 0) { hornT = G.rand(4, 10); G.audio.farHorn(); }
         G.actors.updateFx(dt); G.actors.updateTracers(dt);
