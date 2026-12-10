@@ -280,7 +280,7 @@
     var s = G.settings, N = G.net;
     var h = '<h2>أونلاين</h2><p>لازم النت يكون شغال. تقدر تدخل السيرفر العام مع أي حد، أو تعمل أوضة خاصة لصحابك بكود.</p>' +
       '<div class="row"><div class="info">اسمك</div><input type="text" id="nName" maxlength="14" value="' + E(s.name) + '"></div>' +
-      '<div class="row"><div class="info"><b>العب أونلاين مع الكل</b><small>سيرفر عام: أي حد فاتح اللعبة ودايس الزرار ده هتلاقيه معاك (لحد ٨ في الأوضة، والزيادة بتتنقل للي بعدها)</small></div><button data-a="pub">ادخل الأونلاين</button></div>' +
+      '<div class="row"><div class="info"><b>العب أونلاين مع الكل</b><small>سيرفر واحد لكل اللاعبين (لحد ٨): أي حد دايس الزرار ده هتلاقيه معاك</small></div><button data-a="pub">ادخل الأونلاين</button></div>' +
       '<div class="row"><div class="info">اعمل أوضة جديدة لصحابك بس</div><button class="alt" data-a="host">اعمل أوضة</button></div>' +
       '<div class="row"><div class="info">ادخل أوضة صاحبك</div><input type="text" id="nCode" maxlength="6" inputmode="numeric" placeholder="الكود"><button data-a="join">ادخل</button></div>' +
       (N.status() ? '<div class="row"><div class="info">' + E(N.status()) + '</div><button class="red" data-a="leave">اخرج من الأوضة</button></div>' : '') +

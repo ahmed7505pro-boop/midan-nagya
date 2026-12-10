@@ -7,7 +7,9 @@
   N.status = function () { return st; };
   var opened = false;
   N.active = function () { return !!peer && opened && (isHost || !!hostConn); };
-  function opts() { return Object.assign({ debug: 0 }, window.MIDAN_PEER || {}); }
+  // سيرفرات STUN كتير عشان الموبايلات تلاقي بعض أسهل
+  var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun2.l.google.com:19302' }, { urls: 'stun:stun3.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] };
+  function opts() { return Object.assign({ debug: 0, config: ICE }, window.MIDAN_PEER || {}); }
 
   function ar(t) { return String(t).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[+d]; }); }
   function setStatus(t) { t = ar(t); st = t; G.ui.netMsg(t); renderList(); }
@@ -16,13 +18,13 @@
     if (!N.active()) { el.textContent = ''; return; }
     var names = [G.settings.name || 'إنت'];
     Object.keys(N.remotes).forEach(function (k) { names.push(N.remotes[k].name || 'لاعب'); });
-    el.textContent = ar((pub ? 'السيرفر ' + roomName() : 'الأوضة ' + code) + ' — ' + names.length + '/' + MAX + ': ') + names.join('، ');
+    el.textContent = ar((pub ? 'السيرفر العام' : 'الأوضة ' + code) + ' — ' + names.length + '/' + MAX + ': ') + names.join('، ');
   }
   function noLib() { if (typeof Peer === 'undefined') { setStatus('مكتبة الاتصال مش موجودة'); return true; } return false; }
 
   // pub: السيرفر العام — أوض ثابتة (عام ١، عام ٢...) وأول واحد يدخل بيبقى هو اللي شايلها
-  var pub = 0, PUBMAX = 12, tries = 0;
-  function roomName() { return pub ? 'العام ' + pub : code; }
+  var pub = 0, tries = 0, PUBCODE = 'pub1';
+  function roomName() { return pub ? 'السيرفر العام' : code; }
   N.host = function (fixed) {
     if (noLib()) return; var keepPub = pub; N.leave(true); pub = keepPub;
     code = fixed || String(Math.floor(1000 + Math.random() * 9000));
@@ -30,7 +32,7 @@
     try { peer = new Peer(PREFIX + code, opts()); } catch (e) { setStatus('معرفتش أعمل أوضة'); return; }
     peer.on('open', function (id) {
       myId = id; opened = true; tries = 0;
-      setStatus(pub ? 'إنت في السيرفر العام (' + roomName() + ') — أي حد هيدخل هيقابلك' : 'الأوضة جاهزة! الكود: ' + code.split('').map(function (d) { return G.num(+d); }).join('') + ' — ابعته لصحابك');
+      setStatus(pub ? 'إنت في السيرفر العام — أي حد هيدخل هيقابلك هنا' : 'الأوضة جاهزة! الكود: ' + code.split('').map(function (d) { return G.num(+d); }).join('') + ' — ابعته لصحابك');
     });
     peer.on('connection', function (c) {
       c.on('open', function () {
@@ -41,7 +43,7 @@
       c.on('close', function () { delete conns[c.peer]; delete states[c.peer]; dropRemote(c.peer); });
     });
     peer.on('error', function (e) {
-      if (e.type === 'unavailable-id') { if (pub) { retryPub(false); return; } N.host(); return; }
+      if (e.type === 'unavailable-id') { if (pub) { retryPub(); return; } N.host(); return; }
       opened = false; renderList();
       setStatus(e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' ? 'مفيش نت أو سيرفر الاتصال مش متاح' : 'حصلت مشكلة في الاتصال');
     });
@@ -54,7 +56,7 @@
     peer.on('open', function (id) {
       myId = id; opened = true;
       var hc = peer.connect(PREFIX + c, { serialization: 'json', reliable: false });
-      hc.on('open', function () { hostConn = hc; tries = 0; setStatus(pub ? 'دخلت السيرفر العام (' + roomName() + ')' : 'دخلت الأوضة ' + c); G.ui.toast(pub ? 'دخلت السيرفر العام' : 'دخلت أوضة صحابك'); });
+      hc.on('open', function () { hostConn = hc; tries = 0; setStatus(pub ? 'دخلت السيرفر العام' : 'دخلت الأوضة ' + c); G.ui.toast(pub ? 'دخلت السيرفر العام' : 'دخلت أوضة صحابك'); });
       hc.on('data', onClientData);
       hc.on('close', function () {
         hostConn = null; clearRemotes();
@@ -62,22 +64,23 @@
         if (pub && peer === me) { setStatus('بنقل لسيرفر تاني...'); setTimeout(function () { if (pub && peer === me) N.joinPublic(true); }, 500 + Math.random() * 2500); }
         else setStatus('الأوضة اتقفلت');
       });
-      setTimeout(function () { if (!hostConn && peer === me) { if (pub) retryPub(true); else setStatus('مش لاقي الأوضة دي.. اتأكد من الكود'); } }, 7000);
+      setTimeout(function () { if (!hostConn && peer === me) { if (pub) retryPub(); else setStatus('مش قادر أوصل للأوضة دي.. اتأكد من الكود أو من النت'); } }, 15000);
     });
     peer.on('error', function (e) {
       if (pub && e.type === 'peer-unavailable') { N.host(code); return; } // مفيش حد شايل الأوضة: أشيلها أنا
       setStatus(e.type === 'peer-unavailable' ? 'مش لاقي الأوضة دي.. اتأكد من الكود' : e.type === 'network' || e.type === 'server-error' ? 'مفيش نت أو سيرفر الاتصال مش متاح' : 'حصلت مشكلة في الاتصال');
     });
   };
-  function retryPub(next) {
-    if (++tries > 20) { setStatus('السيرفر العام مش متاح دلوقتي.. جرّب كمان شوية'); return; }
-    if (next) pub = pub % PUBMAX + 1;
-    setTimeout(function () { N.join('pub' + pub); }, 300 + Math.random() * 700);
+  // سيرفر واحد بس: لو الاتصال فشل بنجرب نفس السيرفر تاني، مش بنروح لسيرفر تاني
+  function retryPub() {
+    if (++tries > 4) { N.leave(true); pub = 0; setStatus('مش قادر أتصل بالسيرفر العام.. لو على نت موبايل جرّبوا واي فاي، أو جرّب تاني بعد دقيقة'); return; }
+    setStatus('بحاول أتصل تاني (' + tries + ')...');
+    setTimeout(function () { if (pub) N.join(PUBCODE); }, 800 + Math.random() * 1500);
   }
   // زرار "العب أونلاين مع الكل"
   N.joinPublic = function (again) {
     if (!again) tries = 0;
-    pub = pub || 1; N.join('pub' + pub);
+    pub = 1; N.join(PUBCODE);
   };
   N.isPublic = function () { return !!pub; };
   N.leave = function (keep) {
@@ -96,7 +99,7 @@
   }
   function onClientData(m) {
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'full') { if (pub) { retryPub(true); return; } setStatus('الأوضة مليانة (٨ لاعبين)'); N.leave(); return; }
+    if (m.t === 'full') { var wasPub = pub; N.leave(); setStatus(wasPub ? 'السيرفر العام مليان (٨ لاعبين).. جرّب بعد شوية' : 'الأوضة مليانة (٨ لاعبين)'); return; }
     if (m.t === 'all' && m.l) {
       var seen = {};
       Object.keys(m.l).forEach(function (id) { if (id === myId) return; seen[id] = 1; applyState(id, clean(m.l[id])); });
