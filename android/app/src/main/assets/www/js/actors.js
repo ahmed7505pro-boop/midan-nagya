@@ -406,6 +406,7 @@
     this.knock = { x: nx * 5, z: nz * 5, t: 0.15 }; this.hurtT = 0.25;
     if (this.bar && this.kind !== 'player') { this.bar.visible = true; this.barT = 5; A.setBar(this.bar, this.hp / this.maxHp); }
     if (this.kind === 'player' && from && from.root) { this.lastAttacker = from; this.lastAttackT = G.time; }
+    if (from === G.player && this.kind !== 'player' && this.kind !== 'guard' && this.carHitT !== G.time) { G.player.victim = this; G.player.victimT = G.time; }
     if (this.onHit) this.onHit(from);
     if (this.hp <= 0) this.die(from);
   };
@@ -421,7 +422,7 @@
     if (this.pendingHit > 0) { this.pendingHit -= dt; if (this.pendingHit <= 0) this.resolveHit(); }
     this.root.rotation.y = this.yaw;
     if (this.barT > 0) { this.barT -= dt; if (this.barT <= 0 && !this.alwaysBar) this.bar.visible = false; }
-    var st = { speed: this.speed, atk: -1, seat: null, dead: 0, hurt: 0, air: this.y > 0.05 };
+    var st = { speed: this.speed, atk: -1, seat: null, dead: 0, hurt: 0, air: this.y > G.world.groundAt(this.root.position.x, this.root.position.z) + 0.05 };
     if (this.state === 'dead') { this.deadT += dt; st.dead = Math.min(1, this.deadT / 0.7); }
     else {
       if (this.atkT >= 0) { this.atkT += dt / 0.35; if (this.atkT >= 1) this.atkT = -1; else st.atk = this.atkT; }
@@ -538,10 +539,12 @@
         // البودي جارد: يمشي وراك ويضرب أي حد بيضايقك
         var thr = null, la = P.lastAttacker;
         if (la && !la.dead() && G.time - P.lastAttackT < 12 && G.dist2(la.root.position.x, la.root.position.z, pp.x, pp.z) < 25) thr = la;
+        // اللي إنت ضربته: الرجالة بيجروا عليه ويخلّصوا عليه
+        var vi = P.victim; if (!thr && vi && !vi.dead() && vi.root.parent && G.time - P.victimT < 30 && G.dist2(vi.root.position.x, vi.root.position.z, pp.x, pp.z) < 80) thr = vi;
         if (!thr) A.list.some(function (e) { if (!e.dead() && ((e.kind === 'gang' && e.aggro) || (e.kind === 'police' && e.chase)) && G.dist2(e.root.position.x, e.root.position.z, pp.x, pp.z) < 14) { thr = e; return true; } return false; });
         a.target = thr;
         if (pv) { a.root.visible = false; a.root.position.set(pp.x - Math.sin(pv.yaw) * 3, 0, pp.z - Math.cos(pv.yaw) * 3); continue; }
-        if (thr) { var tq = thr.root.position, tdx = tq.x - p.x, tdz = tq.z - p.z, td2 = Math.sqrt(tdx * tdx + tdz * tdz), gun = G.WEAP[a.weapon] && G.WEAP[a.weapon].gun; a.yaw = G.angLerp(a.yaw, Math.atan2(tdx, tdz), dt * 8); if (td2 > (gun ? 12 : 1.5) || (gun && !A.clearLine(p.x, p.z, tq.x, tq.z))) a.speed = 5; else if (Math.random() < dt * (gun ? 1.2 : 1.8)) a.attack(); }
+        if (thr) { var tq = thr.root.position, tdx = tq.x - p.x, tdz = tq.z - p.z, td2 = Math.sqrt(tdx * tdx + tdz * tdz), gun = G.WEAP[a.weapon] && G.WEAP[a.weapon].gun; a.yaw = G.angLerp(a.yaw, Math.atan2(tdx, tdz), dt * 8); if (td2 > (gun ? 12 : 1.4) || (gun && !A.clearLine(p.x, p.z, tq.x, tq.z))) a.speed = 7; if (td2 < (gun ? 12 : 1.9) && Math.random() < dt * (gun ? 1.5 : 4)) a.attack(); }
         else { var off = a.slot, fdd = a.followD || 2.2, fx2 = pp.x + Math.sin(P.yaw + Math.PI + off) * fdd, fz2 = pp.z + Math.cos(P.yaw + Math.PI + off) * fdd, gx = fx2 - p.x, gz = fz2 - p.z, gd = Math.sqrt(gx * gx + gz * gz); if (gd > 0.8) { a.yaw = G.angLerp(a.yaw, Math.atan2(gx, gz), dt * 6); a.speed = Math.min(6.5, gd * 1.5); } else a.face(pp.x + Math.sin(P.yaw) * 6, pp.z + Math.cos(P.yaw) * 6, dt * 3); if (dp > 40) { a.root.position.set(fx2, 0, fz2); } }
       } else if (a.kind === 'kid') {
         var bl = a.ball, bp = bl.mesh.position, bx = bp.x - p.x, bz = bp.z - p.z, bd = Math.sqrt(bx * bx + bz * bz);
