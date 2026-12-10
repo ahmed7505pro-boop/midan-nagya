@@ -125,7 +125,7 @@
   var FK = ['guard', 'gang', 'police'];
   function cleanF(f) {
     if (!Array.isArray(f)) return []; var out = [];
-    f.slice(0, 12).forEach(function (e) { if (!Array.isArray(e)) return; out.push([G.clamp(num(e[0], 0), -210, 340), G.clamp(num(e[1], 0), -210, 210), num(e[2], 0), G.clamp(num(e[3], 0) | 0, 0, 2), G.WEAP[e[4]] ? e[4] : 'fist', G.clamp(num(e[5], 0), 0, 10), num(e[6], 0) | 0, e[7] ? 1 : 0]); });
+    f.slice(0, 22).forEach(function (e) { if (!Array.isArray(e)) return; out.push([G.clamp(num(e[0], 0), -210, 340), G.clamp(num(e[1], 0), -210, 210), num(e[2], 0), G.clamp(num(e[3], 0) | 0, 0, 2), G.WEAP[e[4]] ? e[4] : 'fist', G.clamp(num(e[5], 0), 0, 10), num(e[6], 0) | 0, e[7] ? 1 : 0]); });
     return out;
   }
   function cleanC(c) {
@@ -136,7 +136,7 @@
   function myComp() {
     var f = [], pp = G.player.root.position;
     G.actors.list.forEach(function (a) {
-      var t = a.kind === 'guard' ? (a.role === 'gang' ? 1 : 0) : a.kind === 'police' && a.extra ? 2 : -1; if (t < 0 || f.length >= 12) return;
+      var t = a.kind === 'guard' ? (a.role === 'gang' ? 1 : 0) : a.kind === 'police' && a.extra ? 2 : -1; if (t < 0 || f.length >= 22) return;
       var p = a.root.position; if (Math.abs(p.x - pp.x) > 90 || Math.abs(p.z - pp.z) > 90) return;
       f.push([+p.x.toFixed(2), +p.z.toFixed(2), +a.yaw.toFixed(2), t, a.weapon, +(a.speed || 0).toFixed(1), a.atkCount || 0, a.dead() || !a.root.visible ? 1 : 0]);
     });
@@ -211,7 +211,7 @@
       var r = N.remotes[id], dx = r.cur.x - p.x, dz = r.cur.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (!r.tgt || r.tgt.v || r.tgt.k || d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
       var m = { t: 'hit', to: id, from: myId, d: Math.min(W.dmg * 0.7, 30), nx: dx / d, nz: dz / d, c: G.S.career === 'sarsagy' ? 1 : 0 };
-      foe = { id: id, t: G.time };
+      G.actors.callGang(null, id);
       if (isHost) { if (conns[id]) conns[id].send(m); } else if (hostConn) hostConn.send(m);
       G.actors.spark(r.cur.x, 1.35, r.cur.z); G.audio.hit();
     });
@@ -230,7 +230,8 @@
 
   // اللاعب اللي ضربك أو ضربته: الحراسة والعصابة بيهجموا عليه
   var foe = null;
-  N.foe = function () {
+  N.posOf = function (id) { var r = id && N.active() && N.remotes[id]; if (!r || !r.tgt || r.tgt.k || r.tgt.v) return null; return { x: r.cur.x, z: r.cur.z }; };
+  N.attacker = function () {
     if (!foe || !N.active() || G.time - foe.t > 20) return null;
     var r = N.remotes[foe.id]; if (!r || !r.tgt || r.tgt.k || r.tgt.v) return null;
     return { id: foe.id, x: r.cur.x, z: r.cur.z };

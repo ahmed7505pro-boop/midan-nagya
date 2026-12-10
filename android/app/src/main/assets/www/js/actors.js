@@ -406,7 +406,7 @@
     this.knock = { x: nx * 5, z: nz * 5, t: 0.15 }; this.hurtT = 0.25;
     if (this.bar && this.kind !== 'player') { this.bar.visible = true; this.barT = 5; A.setBar(this.bar, this.hp / this.maxHp); }
     if (this.kind === 'player' && from && from.root) { this.lastAttacker = from; this.lastAttackT = G.time; }
-    if (from === G.player && this.kind !== 'player' && this.kind !== 'guard' && this.carHitT !== G.time) { G.player.victim = this; G.player.victimT = G.time; }
+    if (from === G.player && this.kind !== 'player' && this.kind !== 'guard' && this.carHitT !== G.time) A.callGang(this, null);
     if (this.onHit) this.onHit(from);
     if (this.hp <= 0) this.die(from);
   };
@@ -501,7 +501,7 @@
       a.root.visible = dp < cull || (a.kind === 'friend' && dp < 70) || a.alwaysBar;
       if (a.dead()) {
         a.animate(dt);
-        if ((a.kind === 'resident' || a.kind === 'police') && a.deadT > 14) { a.root.position.y -= dt * 0.4; if (a.deadT > 17) { a.remove(); if (a.kind === 'resident') A.spawnResident(pp); } }
+        if ((a.kind === 'resident' || a.kind === 'police' || a.kind === 'guard') && a.deadT > 14) { a.root.position.y -= dt * 0.4; if (a.deadT > 17) { a.remove(); if (a.kind === 'resident') A.spawnResident(pp); } }
         continue;
       }
       if (dp > 110 && a.kind === 'resident') { a.remove(); A.spawnResident(pp); continue; }
@@ -535,15 +535,32 @@
           a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 7);
           if (dp > 1.5) a.speed = pv ? 5 : 3.8; else if (Math.random() < dt * 1.4) a.attack();
         }
+      } else if (a.kind === 'guard' && a.role === 'gang') {
+        // العصابة: جايين من كل حتة على اللي إنت ضربته
+        if (a.leaving) {
+          a.leaveT -= dt; a.yaw = G.angLerp(a.yaw, a.leaveYaw, dt * 4); a.speed = 4.5;
+          if (a.leaveT <= 0 || (dp > 30 && !a.root.visible)) { a.remove(); continue; }
+        } else {
+          var gt = a.target, gpos = null, rid = null;
+          if (gt && (gt.dead() || !gt.root.parent)) gt = a.target = null;
+          if (gt) gpos = gt.root.position;
+          else if (a.remoteId && G.net && G.net.posOf) { gpos = G.net.posOf(a.remoteId); rid = a.remoteId; if (!gpos) a.remoteId = null; }
+          if (!gpos || G.time - a.calledT > 40) { a.leaving = true; a.leaveT = 9; a.leaveYaw = Math.atan2(-dpx, -dpz) + G.rand(-1, 1); a.target = null; a.remoteId = null; }
+          else {
+            var cdx = gpos.x - p.x, cdz = gpos.z - p.z, cd2 = Math.sqrt(cdx * cdx + cdz * cdz);
+            a.yaw = G.angLerp(a.yaw, Math.atan2(cdx, cdz), dt * 8);
+            if (cd2 > 1.4) a.speed = 6.8;
+            if (cd2 < 1.9 && Math.random() < dt * (rid ? 1.5 : 4)) { if (a.attack() && rid) G.net.followerHit(rid, (G.WEAP[a.weapon] || G.WEAP.fist).dmg, p); }
+            if (cd2 > 120) { a.root.position.set(gpos.x + G.rand(-15, 15), 0, gpos.z + G.rand(-15, 15)); }
+          }
+        }
       } else if (a.kind === 'guard') {
-        // البودي جارد: يمشي وراك ويضرب أي حد بيضايقك
+        // البودي جارد: يمشي وراك ويحميك من أي حد بيضايقك (مش بيضرب اللي إنت ضربته)
         var thr = null, la = P.lastAttacker;
         if (la && !la.dead() && G.time - P.lastAttackT < 12 && G.dist2(la.root.position.x, la.root.position.z, pp.x, pp.z) < 25) thr = la;
-        // اللي إنت ضربته: الرجالة بيجروا عليه ويخلّصوا عليه
-        var vi = P.victim; if (!thr && vi && !vi.dead() && vi.root.parent && G.time - P.victimT < 30 && G.dist2(vi.root.position.x, vi.root.position.z, pp.x, pp.z) < 80) thr = vi;
         if (!thr) A.list.some(function (e) { if (!e.dead() && ((e.kind === 'gang' && e.aggro) || (e.kind === 'police' && e.chase)) && G.dist2(e.root.position.x, e.root.position.z, pp.x, pp.z) < 14) { thr = e; return true; } return false; });
         a.target = thr;
-        var foe = !thr && G.net && G.net.foe ? G.net.foe() : null;
+        var foe = !thr && G.net && G.net.attacker ? G.net.attacker() : null;
         if (foe && !pv && G.dist2(foe.x, foe.z, pp.x, pp.z) < 60) {
           var fdx = foe.x - p.x, fdz = foe.z - p.z, fd = Math.sqrt(fdx * fdx + fdz * fdz), fW = G.WEAP[a.weapon] || G.WEAP.fist, reach = fW.gun ? 11 : 1.7;
           a.yaw = G.angLerp(a.yaw, Math.atan2(fdx, fdz), dt * 8);
@@ -578,7 +595,7 @@
     var o = gang ? { kind: 'guard', x: pp.x - 2 + i * 0.5, z: pp.z - 2, hp: paid ? 200 : 130, weapon: paid ? 'sanga' : 'khashaba', dmgMul: paid ? 1.3 : 1, look: { shirt: G.pick(['#7a2d2d', '#2d4a7a', '#5a5a2d', '#333']), pants: '#2b2b33', body: G.pick(['normal', 'thin', 'muscle']), hairStyle: G.pick(['short', 'side', 'curly']), cap: G.pick(['', '#111', '#c8442e']), skin: G.pick(['#b07a50', '#8a5a3a', '#c99a6e']) } }
       : { kind: 'guard', x: pp.x - 2 + i, z: pp.z - 2, hp: L.hp, weapon: L.w, dmgMul: 1, look: { shirt: '#111', pants: '#111', body: 'muscle', hairStyle: 'buzz', skin: G.pick(['#8a5a3a', '#a8714a', '#55341f']) } };
     var g = new Actor(o); g.role = gang ? 'gang' : 'guard';
-    var all = A.list.filter(function (a) { return a.kind === 'guard'; }), s = SLOTS[(all.length - 1) % SLOTS.length]; g.slot = s[0]; g.followD = s[1];
+    var all = A.list.filter(function (a) { return a.kind === 'guard' && a.role !== 'gang'; }), s = SLOTS[(all.length - 1) % SLOTS.length]; g.slot = s[0]; g.followD = s[1];
     g.onDie = function () {
       if (gang) { G.S.gang = Math.max(0, (G.S.gang || 0) - 1); G.ui.toast('واحد من عصابتك وقع'); }
       else { G.S.guards = Math.max(0, (G.S.guards || 0) - 1); G.ui.toast('واحد من الحراسة وقع'); }
@@ -586,10 +603,40 @@
     return g;
   };
   A.respawnFollowers = function () {
-    A.clearKind('guard');
+    for (var k = A.list.length - 1; k >= 0; k--) if (A.list[k].kind === 'guard' && A.list[k].role !== 'gang') A.list[k].remove();
     for (var i = 0; i < (G.S.guards || 0); i++) A.spawnGuard(i, false);
-    for (var j = 0; j < (G.S.gang || 0); j++) A.spawnGuard(j, true);
   };
+  // واحد من العصابة: سلاح وشكل عشوائي، والسرعة واحدة للكل
+  A.GANG_W = ['satoor', 'saif', 'sanga', 'matwa', 'satoor', 'saif'];
+  function gangMember(x, z) {
+    var paid = !!G.S.gangPaid;
+    var g = new Actor({ kind: 'guard', x: x, z: z, hp: paid ? 200 : 140, weapon: G.pick(A.GANG_W), dmgMul: paid ? 1.3 : 1,
+      look: { shirt: G.pick(['#7a2d2d', '#2d4a7a', '#5a5a2d', '#333', '#6b4a2f', '#e8e2cf', '#3a5f3a', '#7a2d5a']), pants: G.pick(['#2b2b33', '#1c1c1c', '#3b3b44', '#4a3a20']), body: G.pick(['normal', 'thin', 'fat', 'muscle']), hairStyle: G.pick(['short', 'side', 'curly', 'buzz', 'long']), cap: G.pick(['', '', '#111', '#c8442e']), beard: G.pick(['', '', 'light', true]), mustache: Math.random() < 0.4, vest: Math.random() < 0.25 ? '#222' : undefined, skin: G.pick(SKINS) } });
+    g.role = 'gang'; g.onDie = function () { G.S.gang = Math.max(0, (G.S.gang || 0) - 1); G.ui.toast('واحد من عصابتك وقع'); };
+    return g;
+  }
+  // أماكن يطلعوا منها: أبواب البيوت والحواري والرصيف، مش قدام عينك
+  function gangSpots(c, n) {
+    var W = G.world, pp = G.player.root.position, out = [];
+    function ok(x, z) { var d = G.dist2(x, z, c.x, c.z); return d > 10 && d < 45 && G.dist2(x, z, pp.x, pp.z) > 8 && !W.inside(x, z, 0.4); }
+    W.houses.forEach(function (h) { if (ok(h.x, h.z)) out.push({ x: h.x, z: h.z }); });
+    (W.alleySpots || []).forEach(function (s) { if (ok(s.x, s.z)) out.push({ x: s.x, z: s.z }); });
+    for (var t = 0; t < 60 && out.length < n * 2; t++) { var s = A.sidewalkPoint(c, 35); if (ok(s.x, s.z)) out.push(s); }
+    out.sort(function () { return Math.random() - 0.5; });
+    while (out.length < n) out.push({ x: c.x + G.rand(-25, 25), z: c.z + G.rand(-25, 25) });
+    return out;
+  }
+  A.callGang = function (victim, remoteId) {
+    var n = G.S.gang || 0; if (!n) return;
+    var c = victim ? victim.root.position : (G.net.posOf(remoteId) || G.player.root.position);
+    var have = A.list.filter(function (a) { return a.role === 'gang' && !a.dead(); });
+    have.forEach(function (a) { a.leaving = false; a.target = victim; a.remoteId = remoteId; a.calledT = G.time; });
+    var need = n - have.length; if (need <= 0) return;
+    var sp = gangSpots(c, need), first = !have.length;
+    for (var i = 0; i < need; i++) { var g = gangMember(sp[i].x, sp[i].z); g.target = victim; g.remoteId = remoteId; g.calledT = G.time; }
+    if (first) G.ui.toast('العصابة جاية من كل حتة!');
+  };
+  A.clearGang = function () { for (var k = A.list.length - 1; k >= 0; k--) if (A.list[k].role === 'gang') A.list[k].remove(); };
   // ---------- عيال بيلعبوا كورة ----------
   A.balls = [];
   A.spawnKids = function () {

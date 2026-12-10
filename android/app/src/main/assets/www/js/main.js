@@ -332,7 +332,7 @@
     setTimeout(function () { var c = G.world.collide(x, z, 0.4); G.player.root.position.set(c.x, 0, c.z); camInit = false; if (cb) cb(); G.ui.fade(false); game.mode = 'play'; if (title) G.ui.big(title, 1600); }, 1200);
   };
   game.mugPay = function (a) {
-    var m = G.pick([300, 300, 400, 500, 500, 600]); G.S.money += m; G.S.mugged = (G.S.mugged || 0) + 1; G.audio.coin();
+    var m = 25 + Math.floor(Math.random() * 16) * 5; G.S.money += m; G.S.mugged = (G.S.mugged || 0) + 1; G.audio.coin();
     G.ui.toast('خدت منه ' + G.num(m) + ' ج'); game.crime(1, 'ثبّت واحد في الشارع', 0.25);
   };
   function sleep() {
