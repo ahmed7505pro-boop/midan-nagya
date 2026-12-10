@@ -116,20 +116,42 @@
   function col(v) { return /^#[0-9a-fA-F]{6}$/.test(v) ? v : ''; }
   function clean(s) {
     return {
-      n: str(s.n, 14), x: G.clamp(num(s.x, 0), -120, 120), z: G.clamp(num(s.z, 0), -120, 120), r: num(s.r, 0), v: G.VTYPES[s.v] ? s.v : '', vr: num(s.vr, 0),
+      n: str(s.n, 14), x: G.clamp(num(s.x, 0), -210, 340), z: G.clamp(num(s.z, 0), -210, 210), f: cleanF(s.f), pc: cleanC(s.pc), r: num(s.r, 0), v: G.VTYPES[s.v] ? s.v : '', vr: num(s.vr, 0),
       sp: G.clamp(num(s.sp, 0), 0, 40), a: num(s.a, 0), k: !!s.k, sh: col(s.sh) || '#3d6fb6', pa: col(s.pa) || '#2b2b33', cp: col(s.cp), w: G.WEAP[s.w] ? s.w : 'fist',
       sk: col(s.sk) || '#b07a50', hc: col(s.hc) || '#1b1410', hs: ['short', 'side', 'buzz', 'curly', 'long', 'bald'].indexOf(s.hs) >= 0 ? s.hs : 'short', br: ['thick', 'thin', 'none'].indexOf(s.br) >= 0 ? s.br : 'thick', bd: ['', 'light', 'full'].indexOf(s.bd) >= 0 ? s.bd : '', mu: s.mu ? 'yes' : '', bt: ['normal', 'thin', 'fat', 'muscle'].indexOf(s.bt) >= 0 ? s.bt : 'normal', am: !!s.am
     };
   }
+  // الحراسة والعصابة والشرطة اللي ورا كل لاعب: [x, z, اتجاه, نوع, سلاح, سرعة, عدد الضربات]
+  var FK = ['guard', 'gang', 'police'];
+  function cleanF(f) {
+    if (!Array.isArray(f)) return []; var out = [];
+    f.slice(0, 12).forEach(function (e) { if (!Array.isArray(e)) return; out.push([G.clamp(num(e[0], 0), -210, 340), G.clamp(num(e[1], 0), -210, 210), num(e[2], 0), G.clamp(num(e[3], 0) | 0, 0, 2), G.WEAP[e[4]] ? e[4] : 'fist', G.clamp(num(e[5], 0), 0, 10), num(e[6], 0) | 0, e[7] ? 1 : 0]); });
+    return out;
+  }
+  function cleanC(c) {
+    if (!Array.isArray(c)) return []; var out = [];
+    c.slice(0, 3).forEach(function (e) { if (Array.isArray(e)) out.push([G.clamp(num(e[0], 0), -210, 210), G.clamp(num(e[1], 0), -210, 210), num(e[2], 0)]); });
+    return out;
+  }
+  function myComp() {
+    var f = [], pp = G.player.root.position;
+    G.actors.list.forEach(function (a) {
+      var t = a.kind === 'guard' ? (a.role === 'gang' ? 1 : 0) : a.kind === 'police' && a.extra ? 2 : -1; if (t < 0 || f.length >= 12) return;
+      var p = a.root.position; if (Math.abs(p.x - pp.x) > 90 || Math.abs(p.z - pp.z) > 90) return;
+      f.push([+p.x.toFixed(2), +p.z.toFixed(2), +a.yaw.toFixed(2), t, a.weapon, +(a.speed || 0).toFixed(1), a.atkCount || 0, a.dead() || !a.root.visible ? 1 : 0]);
+    });
+    return f;
+  }
+  function myCars() { return G.veh.policeCars.map(function (v) { var p = v.root.position; return [+p.x.toFixed(2), +p.z.toFixed(2), +v.yaw.toFixed(2)]; }); }
   function myState() {
     var P = G.player, p = P.root.position, v = G.veh.cur, c = G.S.clothes;
-    return { n: G.settings.name || 'ابن المنطقة', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), v: v ? v.type : '', vr: v ? +v.yaw.toFixed(2) : 0, sp: +(v ? Math.abs(v.speed) : P.speed).toFixed(1), a: P.atkCount || 0, k: P.ko(), sh: c.shirt, pa: c.pants, cp: c.cap, w: G.S.equipped, sk: G.S.look.skin, hc: G.S.look.hair, hs: G.S.look.hairStyle, br: G.S.look.brows, bd: G.S.look.beard, mu: G.S.look.mus, bt: G.S.look.body, am: !!P.aiming };
+    return { n: G.settings.name || 'ابن المنطقة', x: +p.x.toFixed(2), z: +p.z.toFixed(2), r: +P.yaw.toFixed(2), v: v ? v.type : '', vr: v ? +v.yaw.toFixed(2) : 0, sp: +(v ? Math.abs(v.speed) : P.speed).toFixed(1), a: P.atkCount || 0, k: P.ko(), sh: c.shirt, pa: c.pants, cp: c.cap, w: G.S.equipped, sk: G.S.look.skin, hc: G.S.look.hair, hs: G.S.look.hairStyle, br: G.S.look.brows, bd: G.S.look.beard, mu: G.S.look.mus, bt: G.S.look.body, am: !!P.aiming, f: myComp(), pc: myCars() };
   }
 
   function applyState(id, s) {
     var r = N.remotes[id];
     var look = [s.sh, s.pa, s.cp, s.sk, s.hc, s.hs, s.br, s.bd, s.mu, s.bt].join();
-    if (r && r.look !== look) { G.scene.remove(r.root); r = null; delete N.remotes[id]; }
+    if (r && r.look !== look) { G.scene.remove(r.root); dropComp(r); r = null; delete N.remotes[id]; }
     if (!r) {
       var saved = G.S.look, saveC = G.S.clothes; G.S.clothes = { shirt: s.sh, pants: s.pa, cap: s.cp }; var lk = G.game.playerLook({ skin: s.sk, hair: s.hc, hairStyle: s.hs, brows: s.br, beard: s.bd, mus: s.mu, body: s.bt }); G.S.clothes = saveC; G.S.look = saved;
       var root = new THREE.Group(), m = G.actors.makeModel(lk);
@@ -147,7 +169,40 @@
     }
     if (s.a !== r.a) { r.a = s.a; r.atkT = 0.35; }
   }
-  function dropRemote(id) { var r = N.remotes[id]; if (r) { G.scene.remove(r.root); delete N.remotes[id]; renderList(); } }
+  var LOOKS = [
+    { shirt: '#111', pants: '#111', body: 'muscle', hairStyle: 'buzz', skin: '#8a5a3a' },
+    { shirt: '#7a2d2d', pants: '#2b2b33', hairStyle: 'curly', cap: '#111', skin: '#b07a50' },
+    { shirt: '#f2f0ea', pants: '#1b2340', cap: '#1b2340', mustache: true, shoes: '#111' }
+  ];
+  function syncComp(r, s, dt) {
+    r.comp = r.comp || []; r.cars = r.cars || [];
+    var f = s.f || [];
+    while (r.comp.length > f.length) { var o = r.comp.pop(); G.scene.remove(o.m); }
+    f.forEach(function (e, i) {
+      var o = r.comp[i];
+      if (o && o.t !== e[3]) { G.scene.remove(o.m); o = null; }
+      if (!o) { var m = G.actors.makeModel(LOOKS[e[3]]); m.position.set(e[0], 0, e[1]); G.scene.add(m); o = r.comp[i] = { m: m, t: e[3], x: e[0], z: e[1], a: e[6], atkT: 0 }; }
+      if (o.w !== e[4]) { G.actors.setWeapon(o.m, e[4]); o.w = e[4]; }
+      if (o.a !== e[6]) { o.a = e[6]; o.atkT = 0.35; }
+      var k = Math.min(1, dt * 10); o.x = G.lerp(o.x, e[0], k); o.z = G.lerp(o.z, e[1], k);
+      o.m.position.set(o.x, G.world.groundAt(o.x, o.z), o.z); o.m.rotation.y = G.angLerp(o.m.rotation.y, e[2], k);
+      if (o.atkT > 0) o.atkT -= dt;
+      o.deadT = e[7] ? Math.min(1, (o.deadT || 0) + dt / 0.7) : 0;
+      var gw = G.WEAP[e[4]];
+      G.actors.pose(o.m, { speed: e[5], atk: o.atkT > 0 && !(gw && gw.gun) ? 1 - o.atkT / 0.35 : -1, dead: o.deadT, seat: null, gun: gw && gw.gun ? e[4] : null, aim: o.atkT > 0 && gw && gw.gun }, dt);
+    });
+    var c = s.pc || [];
+    while (r.cars.length > c.length) { var q = r.cars.pop(); G.scene.remove(q.m); }
+    c.forEach(function (e, i) {
+      var q = r.cars[i];
+      if (!q) { var m = G.veh.model('police'); m.position.set(e[0], 0, e[1]); G.scene.add(m); q = r.cars[i] = { m: m, x: e[0], z: e[1] }; }
+      var k = Math.min(1, dt * 10); q.x = G.lerp(q.x, e[0], k); q.z = G.lerp(q.z, e[1], k);
+      q.m.position.set(q.x, G.world.groundAt(q.x, q.z), q.z); q.m.rotation.y = G.angLerp(q.m.rotation.y, e[2], k);
+      var L = q.m.userData.lights; if (L) { var on = Math.floor(G.time * 6) % 2; L[0].visible = !!on; L[1].visible = !on; }
+    });
+  }
+  function dropComp(r) { (r.comp || []).forEach(function (o) { G.scene.remove(o.m); }); (r.cars || []).forEach(function (q) { G.scene.remove(q.m); }); r.comp = []; r.cars = []; }
+  function dropRemote(id) { var r = N.remotes[id]; if (r) { G.scene.remove(r.root); dropComp(r); delete N.remotes[id]; renderList(); } }
   function clearRemotes() { Object.keys(N.remotes).forEach(dropRemote); }
 
   N.tryHit = function (p, fx, fz, W) {
@@ -156,6 +211,7 @@
       var r = N.remotes[id], dx = r.cur.x - p.x, dz = r.cur.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (!r.tgt || r.tgt.v || r.tgt.k || d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
       var m = { t: 'hit', to: id, from: myId, d: Math.min(W.dmg * 0.7, 30), nx: dx / d, nz: dz / d, c: G.S.career === 'sarsagy' ? 1 : 0 };
+      foe = { id: id, t: G.time };
       if (isHost) { if (conns[id]) conns[id].send(m); } else if (hostConn) hostConn.send(m);
       G.actors.spark(r.cur.x, 1.35, r.cur.z); G.audio.hit();
     });
@@ -164,6 +220,7 @@
     var d = G.clamp(num(m.d, 0), 0, 30), nx = G.clamp(num(m.nx, 0), -1, 1), nz = G.clamp(num(m.nz, 0), -1, 1);
     if (G.veh.cur || G.player.ko()) return;
     G.player.lastHitPvp = true; G.player.takeHit(d, nx, nz, null);
+    if (typeof m.from === 'string' && N.remotes[m.from]) foe = { id: m.from, t: G.time };
     // السرسجي اللي قتلك بياخد ٤٫٥٪ من فلوسك
     if (G.player.dead() && m.c === 1 && typeof m.from === 'string') {
       var amt = Math.min(100000, Math.floor(G.S.money * 0.045));
@@ -171,6 +228,19 @@
     }
   }
 
+  // اللاعب اللي ضربك أو ضربته: الحراسة والعصابة بيهجموا عليه
+  var foe = null;
+  N.foe = function () {
+    if (!foe || !N.active() || G.time - foe.t > 20) return null;
+    var r = N.remotes[foe.id]; if (!r || !r.tgt || r.tgt.k || r.tgt.v) return null;
+    return { id: foe.id, x: r.cur.x, z: r.cur.z };
+  };
+  N.followerHit = function (id, dmg, from) {
+    var r = N.remotes[id]; if (!r) return;
+    var dx = r.cur.x - from.x, dz = r.cur.z - from.z, d = Math.sqrt(dx * dx + dz * dz) || 1;
+    sendTo(id, { t: 'hit', to: id, from: myId, d: Math.min(dmg * 0.35, 12), nx: dx / d, nz: dz / d, c: 0 });
+    G.actors.spark(r.cur.x, 1.35, r.cur.z);
+  };
   N.update = function (dt) {
     if (!peer) return;
     sendT -= dt;
@@ -187,6 +257,7 @@
     // تنعيم الحركة
     Object.keys(N.remotes).forEach(function (id) {
       var r = N.remotes[id], t = r.tgt; if (!t) return;
+      syncComp(r, t, dt);
       var k = Math.min(1, dt * 10);
       r.cur.x = G.lerp(r.cur.x, t.x, k); r.cur.z = G.lerp(r.cur.z, t.z, k);
       r.root.position.set(r.cur.x, G.world.groundAt(r.cur.x, r.cur.z), r.cur.z);

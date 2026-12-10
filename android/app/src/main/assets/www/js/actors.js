@@ -543,6 +543,15 @@
         var vi = P.victim; if (!thr && vi && !vi.dead() && vi.root.parent && G.time - P.victimT < 30 && G.dist2(vi.root.position.x, vi.root.position.z, pp.x, pp.z) < 80) thr = vi;
         if (!thr) A.list.some(function (e) { if (!e.dead() && ((e.kind === 'gang' && e.aggro) || (e.kind === 'police' && e.chase)) && G.dist2(e.root.position.x, e.root.position.z, pp.x, pp.z) < 14) { thr = e; return true; } return false; });
         a.target = thr;
+        var foe = !thr && G.net && G.net.foe ? G.net.foe() : null;
+        if (foe && !pv && G.dist2(foe.x, foe.z, pp.x, pp.z) < 60) {
+          var fdx = foe.x - p.x, fdz = foe.z - p.z, fd = Math.sqrt(fdx * fdx + fdz * fdz), fW = G.WEAP[a.weapon] || G.WEAP.fist, reach = fW.gun ? 11 : 1.7;
+          a.yaw = G.angLerp(a.yaw, Math.atan2(fdx, fdz), dt * 8);
+          if (fd > reach - 0.3) a.speed = 7;
+          if (fd < reach && Math.random() < dt * (fW.gun ? 0.8 : 1.5) && a.attack()) G.net.followerHit(foe.id, fW.dmg, p);
+          if (a.speed > 0) a.move(Math.sin(a.yaw) * a.speed * dt, Math.cos(a.yaw) * a.speed * dt);
+          a.animate(dt); continue;
+        }
         if (pv) { a.root.visible = false; a.root.position.set(pp.x - Math.sin(pv.yaw) * 3, 0, pp.z - Math.cos(pv.yaw) * 3); continue; }
         if (thr) { var tq = thr.root.position, tdx = tq.x - p.x, tdz = tq.z - p.z, td2 = Math.sqrt(tdx * tdx + tdz * tdz), gun = G.WEAP[a.weapon] && G.WEAP[a.weapon].gun; a.yaw = G.angLerp(a.yaw, Math.atan2(tdx, tdz), dt * 8); if (td2 > (gun ? 12 : 1.4) || (gun && !A.clearLine(p.x, p.z, tq.x, tq.z))) a.speed = 7; if (td2 < (gun ? 12 : 1.9) && Math.random() < dt * (gun ? 1.5 : 4)) a.attack(); }
         else { var off = a.slot, fdd = a.followD || 2.2, fx2 = pp.x + Math.sin(P.yaw + Math.PI + off) * fdd, fz2 = pp.z + Math.cos(P.yaw + Math.PI + off) * fdd, gx = fx2 - p.x, gz = fz2 - p.z, gd = Math.sqrt(gx * gx + gz * gz); if (gd > 0.8) { a.yaw = G.angLerp(a.yaw, Math.atan2(gx, gz), dt * 6); a.speed = Math.min(6.5, gd * 1.5); } else a.face(pp.x + Math.sin(P.yaw) * 6, pp.z + Math.cos(P.yaw) * 6, dt * 3); if (dp > 40) { a.root.position.set(fx2, 0, fz2); } }
