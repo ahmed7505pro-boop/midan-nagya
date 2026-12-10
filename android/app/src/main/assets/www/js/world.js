@@ -18,6 +18,7 @@
     var k = kind + ':' + Math.floor(x / TILE) + ',' + Math.floor(z / TILE);
     (buckets[k] = buckets[k] || []).push(g);
   }
+  function shade(hex, k) { tmpC.set(hex); var t = k < 0 ? 0 : 1, a = Math.abs(k); return '#' + tmpC.setRGB(tmpC.r + (t - tmpC.r) * a, tmpC.g + (t - tmpC.g) * a, tmpC.b + (t - tmpC.b) * a).getHexString(); }
   function colorize(g, hex) {
     tmpC.set(hex);
     var n = g.attributes.position.count, c = new Float32Array(n * 3);
@@ -59,7 +60,7 @@
   function flush(scene) {
     Object.keys(buckets).forEach(function (k) {
       var kind = k.split(':')[0], list = buckets[k];
-      var mat = kind.indexOf('bld') === 0 ? W.bldMats[+kind.slice(3)] : kind === 'sky' ? W.skyMat : W.flatMat;
+      var mat = kind.indexOf('bld') === 0 ? W.bldMats[+kind.slice(3)] : kind === 'sky' ? W.skyMat : kind === 'sgn' ? W.signMat : W.flatMat;
       for (var s = 0; s < list.length; s += 1500) {
         var m = new THREE.Mesh(merge(list.slice(s, s + 1500), kind !== 'flat'), mat);
         m.receiveShadow = true; m.castShadow = kind !== 'sky';
@@ -282,6 +283,31 @@
     var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
   }
   // عمارة: مركزها cx,cz ودورانها ry، الوش (+z المحلي) ناحية الشارع
+  // ===== يافطات محلات مصرية (كلها في صورة واحدة عشان الخفة) =====
+  var SIGNS = [['بقالة الأمانة', '#1f6f3a', '#fff'], ['صيدلية الشفا', '#0f7a6a', '#fff'], ['حلاق الأسطى', '#b3261e', '#fff'], ['موبايلات النور', '#1f4fa0', '#ffd23a'],
+    ['عصير قصب', '#2f8f2e', '#fff6c0'], ['مكوجي الأمل', '#6b3fa0', '#fff'], ['كشري التحرير', '#c8442e', '#ffe9a8'], ['مخبز بلدي', '#8a5a2b', '#fff'],
+    ['أدوات منزلية', '#e0a020', '#2a1a10'], ['كاوتش وبنشر', '#333333', '#ffcc29'], ['جزارة الحاج', '#8b1a1a', '#fff'], ['كبدة وسجق', '#d35400', '#fff'],
+    ['ستوديو الأفراح', '#c2185b', '#fff'], ['خردوات', '#5d4037', '#ffe0b2'], ['عطارة', '#2e5e4e', '#f5e6a8'], ['فول وطعمية', '#f2c12e', '#7a1f12']];
+  function signAtlas() {
+    var c = document.createElement('canvas'); c.width = 512; c.height = 128 * SIGNS.length; var x = c.getContext('2d');
+    SIGNS.forEach(function (s, i) {
+      var y = i * 128; x.fillStyle = s[1]; x.fillRect(0, y, 512, 128);
+      x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(0, y, 512, 22); x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(0, y + 110, 512, 18);
+      x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 8; x.strokeRect(4, y + 4, 504, 120);
+      x.fillStyle = s[2]; x.direction = 'rtl'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '70px Lalezar, Cairo, sans-serif'; x.fillText(s[0], 256, y + 68);
+    });
+    var t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  var PLANE = new THREE.PlaneGeometry(1, 1);
+  // يافطة من الأطلس على وش (لوكال: x يمين، z لبرّه)
+  function signAt(cx, cz, ry, lx, ly, lz, w, idx) {
+    var g = PLANE.clone(), n = SIGNS.length, i = idx % n, uv = g.attributes.uv;
+    for (var k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k), 1 - (i + 1 - uv.getY(k)) / n);
+    var c = Math.cos(ry), s = Math.sin(ry), x = cx + lx * c + lz * s, z = cz - lx * s + lz * c;
+    E.set(0, ry, 0); Q.setFromEuler(E); M4.compose(V.set(x, ly, z), Q, S3.set(w, w / 4, 1)); g.applyMatrix4(M4);
+    colorize(g, '#ffffff'); push('sgn', g, x, z);
+  }
+  W.signAt = signAt;
   function building(cx, cz, ry, w, d, floors, hex, opt) {
     opt = opt || {};
     var y0 = opt.y0 || 0, h = floors * 3.1, g = new THREE.BoxGeometry(w, h, d);
@@ -306,16 +332,38 @@
         add(BOX, '#6b5a4a', q[0], by + 0.25, q[1], ry, 2.5, 0.5, 0.04);
         if (Math.random() < 0.4) { var lq = L(bx, d / 2 + 0.7); add(BOX, G.pick(['#e8443a', '#3d6fb6', '#f2f0ea', '#e9c46a']), lq[0], by + 0.75, lq[1], ry, 1.6, 0.5, 0.03); }
       }
-      // تكييفات
-      if (Math.random() < 0.6) { var ap = L(G.rand(-w / 2 + 1, w / 2 - 1), d / 2 + 0.25); add(BOX, '#e4e4e0', ap[0], y0 + G.rand(1, floors - 0.5) * 3.1, ap[1], ry, 0.9, 0.55, 0.5); }
+      // تكييفات كتير وتحتها خط مية
+      var nac = Math.random() < 0.7 ? 1 + Math.floor(Math.random() * 3) : 0;
+      for (var ai = 0; ai < nac; ai++) { var ax2 = G.rand(-w / 2 + 0.8, w / 2 - 0.8), ay = y0 + (1 + Math.floor(Math.random() * (floors - 1))) * 3.1 + 1.9, ap = L(ax2, d / 2 + 0.25); add(BOX, '#e4e4e0', ap[0], ay, ap[1], ry, 0.9, 0.55, 0.5); add(BOX, '#9a9a94', ap[0], ay - 0.29, ap[1], ry, 0.8, 0.03, 0.42); }
+      // حبل غسيل بهدوم ملونة
+      if (Math.random() < 0.45) {
+        var gy = y0 + (1 + Math.floor(Math.random() * (floors - 1))) * 3.1 + 1.0, gx = G.rand(-w / 2 + 1.5, w / 2 - 1.5), gp = L(gx, d / 2 + 0.35);
+        add(BOX, '#3a3a3a', gp[0], gy + 0.45, gp[1], ry, 2.4, 0.02, 0.02);
+        for (var ci = 0; ci < 4; ci++) { var cp = L(gx - 1.0 + ci * 0.65, d / 2 + 0.36); add(BOX, G.pick(['#e8443a', '#3d6fb6', '#f2f0ea', '#e9c46a', '#2f8f5e', '#7a2d5a', '#f08a00']), cp[0], gy + 0.15, cp[1], ry, 0.42, G.rand(0.45, 0.7), 0.03); }
+      }
+      // خطوط بين الأدوار وقاعدة غامقة تحت
+      for (var bf = 1; bf < floors; bf++) { var bp2 = L(0, d / 2 + 0.03); add(BOX, shade(hex, -0.12), bp2[0], y0 + bf * 3.1, bp2[1], ry, w + 0.02, 0.14, 0.08); }
+      if (!y0) { var pb = L(0, d / 2 + 0.03); add(BOX, shade(hex, -0.28), pb[0], 0.45, pb[1], ry, w + 0.04, 0.9, 0.08); }
+    }
+    // آخر دور طوب أحمر لسه ماتشطبش (شكل مصري جدًا)
+    var brick = !opt.plain && floors >= 2 && Math.random() < 0.32;
+    if (brick) {
+      var bh = 2.6, by2 = y0 + h + bh / 2;
+      var bw1 = L(0, -d / 2 + 0.12); add(BOX, '#b5532f', bw1[0], by2, bw1[1], ry, w, bh, 0.24);
+      var bw2 = L(-w / 2 + 0.12, 0); add(BOX, '#a84a2a', bw2[0], by2, bw2[1], ry, 0.24, bh, d);
+      if (Math.random() < 0.5) { var bw3 = L(w / 4, d / 2 - 0.12); add(BOX, '#b5532f', bw3[0], by2 - 0.4, bw3[1], ry, w / 2, bh - 0.8, 0.24); }
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { var cp2 = L(q[0] * (w / 2 - 0.2), q[1] * (d / 2 - 0.2)); add(BOX, '#9e9890', cp2[0], by2 + 0.2, cp2[1], ry, 0.35, bh + 0.4, 0.35); add(CYL6, '#5a3c2c', cp2[0], y0 + h + bh + 0.8, cp2[1], 0, 0.06, 0.9, 0.06); });
     }
     // سطح: سور، حديد، خزان مدور، دش
     add(BOX, '#b6aa98', cx, top + 0.25, cz, ry, w + 0.2, 0.5, d + 0.2);
-    if (!opt.plain) {
+    if (!opt.plain && !brick) {
       var nreb = 2 + Math.floor(Math.random() * 4);
       for (var k = 0; k < nreb; k++) { var rp = L(G.rand(-w / 2 + .4, w / 2 - .4), G.rand(-d / 2 + .4, d / 2 - .4)); add(CYL6, '#5a3c2c', rp[0], top + 0.8, rp[1], 0, 0.08, 1.5, 0.08); }
       if (Math.random() < 0.6) { var tp = L(G.rand(-w / 2 + 1, w / 2 - 1), G.rand(-d / 2 + 1, d / 2 - 1)); add(CYL, '#202226', tp[0], top + 0.75, tp[1], 0, 1.1, 1.3, 1.1); add(HEMI, '#202226', tp[0], top + 1.4, tp[1], 0, 1.1, 0.4, 1.1); }
-      if (Math.random() < 0.45) { var dp = L(G.rand(-w / 2 + 1, w / 2 - 1), G.rand(-d / 2 + 1, d / 2 - 1)); add(CYL6, '#777', dp[0], top + 0.45, dp[1], 0, 0.06, 0.9, 0.06); add(CYL, '#e8e8e8', dp[0], top + 0.95, dp[1], ry, 0.8, 0.08, 0.8, -1.1); }
+      var nd = Math.random() < 0.6 ? 1 + Math.floor(Math.random() * 3) : 0;
+      for (var di = 0; di < nd; di++) { var dp = L(G.rand(-w / 2 + 1, w / 2 - 1), G.rand(-d / 2 + 1, d / 2 - 1)); add(CYL6, '#777', dp[0], top + 0.45, dp[1], 0, 0.06, 0.9, 0.06); add(CYL, '#e8e8e8', dp[0], top + 0.95, dp[1], ry + G.rand(-0.6, 0.6), 0.8, 0.08, 0.8, -1.1); }
+      // عشة حمام أحيانًا
+      if (Math.random() < 0.12) { var pp2 = L(G.rand(-w / 4, w / 4), G.rand(-d / 4, d / 4)); add(BOX, '#7a5a3a', pp2[0], top + 1.3, pp2[1], ry, 1.6, 1.6, 1.4); add(BOX, '#5a3c2c', pp2[0], top + 2.2, pp2[1], ry, 1.9, 0.12, 1.7); }
     }
   }
   W.building = building;
@@ -708,13 +756,35 @@
                 var hp = hf.P(dx, 1.3); W.houses.push({ id: W.houses.length, x: hp.x, z: hp.z, yaw: ry });
               }
               // دكان صغير في الدور الأرضي أحيانًا
-              else if (!row && !alley && Math.random() < 0.3) { var sh = new Frame({ x: cx - nx * (d / 2 + 0.01), z: cz - nz * (d / 2 + 0.01), ry: ry }); sh.add(BOX, '#555', 0, 1.3, 0.02, 0, Math.min(3, w - 1), 2.4, 0.05); sh.add(BOX, G.pick(['#c8442e', '#2f5fa7', '#2f8f5e', '#ffcc29']), 0, 2.85, 0.6, 0, Math.min(3.4, w - 0.6), 0.06, 1.2, 0.3); W.outSeats.push({ f: sh, w: w }); }
+              else if (!row && (alley ? Math.random() < 0.22 : Math.random() < 0.6)) { var sh = new Frame({ x: cx - nx * (d / 2 + 0.01), z: cz - nz * (d / 2 + 0.01), ry: ry }); dukkan(sh, Math.min(alley ? 2.6 : 3.6, w - 1)); if (!alley) W.outSeats.push({ f: sh, w: w }); }
             }
             s += w + G.rand(0.2, 1.6);
           }
         }
       }
     });
+  }
+  // دكان في الدور الأرضي: باب صاج نصه مفتوح، يافطة، تندة، وبضاعة برّه
+  function dukkan(f, sw) {
+    var kind = Math.floor(Math.random() * 16), open = Math.random() < 0.8, sh = open ? G.rand(0.5, 1.0) : 2.5;
+    f.add(BOX, '#1d1a17', 0, 1.25, 0.02, 0, sw, 2.5, 0.04); // جوه الدكان غامق
+    f.add(BOX, '#8d9196', 0, 2.5 - sh / 2, 0.06, 0, sw, sh, 0.06); // الباب الصاج
+    for (var k = 0; k < Math.floor(sh / 0.18); k++) f.add(BOX, '#6f7378', 0, 2.5 - 0.1 - k * 0.18, 0.1, 0, sw, 0.03, 0.02);
+    f.add(BOX, '#555', -sw / 2 - 0.06, 1.3, 0.08, 0, 0.12, 2.6, 0.12); f.add(BOX, '#555', sw / 2 + 0.06, 1.3, 0.08, 0, 0.12, 2.6, 0.12);
+    var p = f.P(0, 0); signAt(p.x, p.z, f.yaw, 0, 3.05, 0.14, Math.min(sw + 0.6, 4.4), kind);
+    f.add(BOX, G.pick(['#c8442e', '#2f5fa7', '#2f8f5e', '#ffcc29', '#e07b39']), 0, 2.7, 0.65, 0, sw + 0.3, 0.05, 1.2, 0.32);
+    if (!open) return;
+    f.add(SPH, '#fff2c0', 0, 2.4, 0.4, 0, 0.14, 0.14, 0.14);
+    var r = Math.random();
+    if (r < 0.35) { // صناديق خضار وفاكهة
+      for (var i = -1; i <= 1; i += 2) { f.add(BOX, '#8a5a33', i * sw * 0.28, 0.35, 0.7, 0, 0.8, 0.5, 0.55); f.add(BOX, G.pick(['#e8762c', '#d9302a', '#6fae2f', '#f2c12e']), i * sw * 0.28, 0.65, 0.7, 0, 0.7, 0.14, 0.45); }
+    } else if (r < 0.6) { // حاجات متعلقة
+      for (var j = 0; j < 4; j++) f.add(BOX, G.pick(['#e8443a', '#3d6fb6', '#f2f0ea', '#e9c46a', '#2f8f5e']), -sw / 2 + 0.4 + j * (sw - 0.8) / 3, 2.05, 0.35, 0, 0.3, 0.45, 0.06);
+    } else if (r < 0.8) { // تلاجة حاجة ساقعة برّه
+      f.add(BOX, '#d32f2f', sw / 2 - 0.4, 0.8, 0.55, 0, 0.6, 1.6, 0.55); f.add(BOX, '#9fd3f0', sw / 2 - 0.4, 0.95, 0.83, 0, 0.45, 1.1, 0.02); f.box(sw / 2 - 0.7, sw / 2 - 0.1, 0.27, 0.83, 'prop');
+    } else { // كراتين
+      f.add(BOX, '#b38b5d', -sw / 2 + 0.5, 0.3, 0.6, 0.2, 0.6, 0.6, 0.6); f.add(BOX, '#a67c52', -sw / 2 + 0.5, 0.8, 0.6, -0.1, 0.5, 0.4, 0.5);
+    }
   }
   function outdoorSeats() {
     W.outSeats.forEach(function (o) {
@@ -823,6 +893,7 @@
     W.bldMat = W.bldMats[0];
     W.skyMat = new THREE.MeshLambertMaterial({ map: wd, vertexColors: true, emissive: 0xffffff, emissiveMap: wl, emissiveIntensity: 0 });
     W.flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    var at = signAtlas(); W.signMat = new THREE.MeshLambertMaterial({ map: at, vertexColors: true, emissive: 0xffffff, emissiveMap: at, emissiveIntensity: 0 });
     add(BOX, '#bba57f', 0, -0.06, 0, 0, 560, 0.1, 560);
     buildRoads(); drawRoads(); landmarks(); fillRoads(); outdoorSeats(); streetLife(); skyline(); interior();
     flush(scene);
@@ -848,7 +919,7 @@
     var sx = Math.cos(a) * 60, sy = Math.max(el, 0.25) * 80;
     if (focus) { W.sun.position.set(focus.x + sx, sy, focus.z + 30); W.sun.target.position.set(focus.x, 0, focus.z); }
     var glow = G.clamp((0.6 - day) * 2, 0, 1);
-    W.lampMat.emissiveIntensity = glow * 1.8; W.bldMats.forEach(function (m) { m.emissiveIntensity = glow * 0.85; }); W.skyMat.emissiveIntensity = glow * 0.6;
+    W.lampMat.emissiveIntensity = glow * 1.8; W.bldMats.forEach(function (m) { m.emissiveIntensity = glow * 0.85; }); W.skyMat.emissiveIntensity = glow * 0.6; if (W.signMat) W.signMat.emissiveIntensity = glow * 0.75;
   };
 
   // ================= مسار الـ GPS على الشوارع =================

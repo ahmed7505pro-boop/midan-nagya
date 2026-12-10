@@ -439,6 +439,7 @@
   // اسم فوق الراس
   var labelCache = {};
   A.label = function (txt, color) {
+    txt = G.T(txt);
     var k = txt + (color || '');
     if (!labelCache[k]) {
       var c = document.createElement('canvas'); c.width = 256; c.height = 64; var x = c.getContext('2d');

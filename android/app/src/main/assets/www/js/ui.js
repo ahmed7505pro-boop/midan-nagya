@@ -11,6 +11,13 @@
     var el = $('toast'); el.textContent = t || ''; el.style.opacity = 1;
     clearTimeout(toastT); toastT = setTimeout(function () { el.style.opacity = 0; }, ms || 2200);
   };
+  // إشعار صغير جنب الموبايل (مش في نص الشاشة)
+  var notifT = null;
+  U.notif = function (from, text) {
+    var el = $('notif'); $('notifF').textContent = from; $('notifT').textContent = text.length > 70 ? text.slice(0, 68) + '…' : text;
+    el.classList.remove('hide', 'out'); void el.offsetWidth; el.classList.add('in');
+    clearTimeout(notifT); notifT = setTimeout(function () { el.classList.remove('in'); el.classList.add('out'); notifT = setTimeout(function () { el.classList.add('hide'); }, 300); }, 3200);
+  };
   var bigT = null;
   U.big = function (t, ms) {
     var el = $('big'); el.textContent = t; el.classList.add('on');
@@ -52,7 +59,7 @@
     if (mc.width < 40 || (U._fitT = (U._fitT || 0) + 1) % 20 === 0) fitMini();
     var big = G.$('mini').classList.contains('big'), S = mc.width, src = G.world.mini, W = G.world, u = S / 260;
     var pp = G.player.root.position, k = src.width / W.MAPW, span = big ? W.MAPW : 95;
-    if (pp.x > 260) { mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S); mx.fillStyle = '#ffcc29'; mx.font = 'bold ' + Math.round(16 * u) + 'px Cairo'; mx.textAlign = 'center'; mx.direction = 'rtl'; mx.fillText('جوه البيت', S / 2, S / 2); return; } // متر ظاهر في الخريطة
+    if (pp.x > 260) { mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S); mx.fillStyle = '#ffcc29'; mx.font = 'bold ' + Math.round(16 * u) + 'px Cairo'; mx.textAlign = 'center'; mx.direction = G.lang === 'en' ? 'ltr' : 'rtl'; mx.fillText(G.T('جوه البيت'), S / 2, S / 2); return; } // متر ظاهر في الخريطة
     var cx = big ? 0 : pp.x, cz = big ? 0 : pp.z, sc = S / span;
     mx.save(); mx.fillStyle = '#2b2620'; mx.fillRect(0, 0, S, S);
     var sx = (cx - span / 2 + W.MAPW / 2) * k, sz = (cz - span / 2 + W.MAPW / 2) * k;
@@ -70,8 +77,8 @@
     Object.keys(W.places).forEach(function (n) {
       var pl = W.places[n]; if (!pl || !pl.name || n === 'stop' || n === 'sona' || pl.secret) return;
       var q = pt(pl.x, pl.z); if (q[0] < -40 || q[1] < -20 || q[0] > S + 40 || q[1] > S + 20) return;
-      var tw = mx.measureText(pl.name).width + 8 * u;
-      mx.fillStyle = 'rgba(27,23,20,.82)'; mx.fillRect(q[0] - tw / 2, q[1] - 9 * u, tw, 18 * u); mx.fillStyle = '#ffcc29'; mx.fillText(pl.name, q[0], q[1] + u);
+      var tw = mx.measureText(G.T(pl.name)).width + 8 * u;
+      mx.fillStyle = 'rgba(27,23,20,.82)'; mx.fillRect(q[0] - tw / 2, q[1] - 9 * u, tw, 18 * u); mx.fillStyle = '#ffcc29'; mx.fillText(G.T(pl.name), q[0], q[1] + u);
     });
     function dot(x, z, c, r) { r *= u; var q = pt(x, z); q[0] = G.clamp(q[0], 6 * u, S - 6 * u); q[1] = G.clamp(q[1], 6 * u, S - 6 * u); mx.fillStyle = c; mx.beginPath(); mx.arc(q[0], q[1], r, 0, 7); mx.fill(); mx.strokeStyle = '#000'; mx.lineWidth = 2 * u; mx.stroke(); }
     Object.keys(G.story.npcs).forEach(function (id) {
@@ -112,11 +119,19 @@
   });
 
   // ---------- النوافذ ----------
+  var closeT = null, openT = null;
   U.modal = function (html, handlers) {
-    acts = handlers || {}; U.open = true;
-    $('modalP').innerHTML = html; $('modal').classList.remove('hide');
+    acts = handlers || {}; var m = $('modal'), p = $('modalP'), fresh = m.classList.contains('hide') || m.classList.contains('closing');
+    clearTimeout(closeT); m.classList.remove('closing');
+    p.classList.remove('phone', 'app'); p.innerHTML = html; m.classList.remove('hide');
+    if (fresh && !U.open) { p.classList.remove('opening'); void p.offsetWidth; p.classList.add('opening'); clearTimeout(openT); openT = setTimeout(function () { p.classList.remove('opening'); }, 600); }
+    U.open = true;
   };
-  U.close = function () { $('modal').classList.add('hide'); U.open = false; if (U.onClose) { var f = U.onClose; U.onClose = null; f(); } };
+  U.close = function () {
+    var m = $('modal'); U.open = false; m.classList.add('closing');
+    clearTimeout(closeT); closeT = setTimeout(function () { m.classList.add('hide'); m.classList.remove('closing'); }, 170);
+    if (U.onClose) { var f = U.onClose; U.onClose = null; f(); }
+  };
   $('modalP').addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     var a = b.getAttribute('data-a'), arg = b.getAttribute('data-i');
@@ -290,6 +305,7 @@
     function seg(key, opts) { return '<div class="seg">' + opts.map(function (o) { return '<button data-a="' + key + '" data-i="' + o[0] + '" class="' + (String(s[key]) === String(o[0]) ? 'on' : '') + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
     var h = '<h2>الإعدادات</h2>' +
       '<div class="row"><div class="info">جودة الجرافيك<small>الخفيفة للأجهزة الضعيفة</small></div>' + seg('quality', [['auto', 'تلقائي'], ['low', 'خفيفة'], ['mid', 'متوسطة'], ['high', 'عالية']]) + '</div>' +
+      '<div class="row"><div class="info">اللغة<small>Language</small></div>' + seg('lang', [['ar', 'العربية'], ['en', 'English']]) + '</div>' +
       '<div class="row"><div class="info">الصوت</div>' + seg('sound', [['true', 'شغال'], ['false', 'مقفول']]) + '</div>' +
       '<div class="row"><div class="info">علو الصوت</div><input type="range" id="sVol" min="0" max="1" step="0.1" value="' + s.vol + '"></div>' +
       '<div class="row"><div class="info">حساسية الكاميرا</div><input type="range" id="sSens" min="0.4" max="2" step="0.1" value="' + s.sens + '"></div>' +
@@ -299,6 +315,7 @@
     U.onClose = null;
     U.modal(h, {
       quality: function (v) { s.quality = v; G.saveSettings(); G.game.applyQuality(); U.settings(back); },
+      lang: function (v) { if ((s.lang || 'ar') === v) return; s.lang = v; G.saveSettings(); if (G.game.mode === 'play' && G.save) G.save(true); location.reload(); },
       sound: function (v) { s.sound = v === 'true'; G.saveSettings(); G.audio.setVol(); U.settings(back); },
       wipe: function (v, b) { if (b.textContent !== 'متأكد؟') { b.textContent = 'متأكد؟'; return; } G.store.del('midan_save_v2'); U.toast('اتمسح التقدم'); U.close(); G.game.toMenu(); },
       done: function () { readInputs(); U.close(); if (back) back(); }

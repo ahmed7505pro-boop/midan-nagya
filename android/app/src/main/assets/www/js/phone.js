@@ -7,12 +7,12 @@
   Ph.msg = function (from, text, quiet) {
     var m = G.S.msgs || (G.S.msgs = []);
     m.unshift({ f: from, t: text, h: G.S.time, r: false }); if (m.length > 40) m.pop();
-    if (!quiet) { G.ui.toast('رسالة جديدة من ' + from); G.audio.click(); }
+    if (!quiet) { G.ui.notif(from, text); G.audio.click(); }
     Ph.badge();
   };
   Ph.badge = function () {
     var n = (G.S.msgs || []).filter(function (x) { return !x.r; }).length, b = $('bPhone');
-    if (b) b.textContent = n ? 'الموبايل (' + G.num(n) + ')' : 'الموبايل';
+    if (b) { var s = b.querySelector('em'); s.textContent = n ? G.num(n) : ''; s.classList.toggle('hide', !n); }
   };
   Ph.welcome = function () {
     G.S.msgs = [];
@@ -25,25 +25,41 @@
   };
 
   // ---------- واجهة الموبايل ----------
+  // أيقونات التطبيقات (رسم بسيط)
+  var IC = {
+    msgs: '<path d="M4 5h16v11H9l-5 4z"/>',
+    uber: '<path d="M5 15l1.5-5h11l1.5 5v4h-2v-2H7v2H5z"/><circle cx="8" cy="15" r="1.2" fill="#000"/><circle cx="16" cy="15" r="1.2" fill="#000"/>',
+    me: '<circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6z"/>',
+    jobs: '<path d="M9 6V4h6v2h5v13H4V6zm2 0h2V5h-2z"/>',
+    drug: '<path d="M3 8l9-4 9 4-9 4zM3 9l8 4v8l-8-4zm18 0v8l-8 4v-8z"/>',
+    guard: '<path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/>',
+    houses: '<path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/>',
+    gang: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 19c0-3 3-5 6-5s6 2 6 5zM10 19c0-3 3-5 6-5s6 2 6 5z"/>',
+    estate: '<path d="M4 21V7l8-4v18zm10 0V10h6v11zM6 9h2v2H6zm0 4h2v2H6zm4-4h0zm-4 0"/><path d="M8 9h2v2H8zm0 4h2v2H8z" fill="#0004"/>'
+  };
+  function icon(k) { return '<svg viewBox="0 0 24 24" fill="#fff">' + (IC[k] || '') + '</svg>'; }
   function screen(title, body, back) {
-    G.ui.modal('<div class="ph-top"><button class="alt" data-a="' + (back ? 'home' : 'close') + '">' + (back ? 'رجوع' : 'اقفل') + '</button><b>' + E(title) + '</b><span>' + clock() + '</span></div><div class="ph-body">' + body + '</div>', Ph.acts);
-    $('modalP').classList.add('phone');
-    G.ui.onClose = function () { $('modalP').classList.remove('phone'); };
+    var wasPhone = $('modalP').classList.contains('phone');
+    G.ui.modal('<div class="ph-bar"><span>' + clock() + '</span><span class="ph-isl"></span><span class="ph-sig"><i></i><i></i><i></i><b></b></span></div>' +
+      (back ? '<div class="ph-top"><button class="ph-back" data-a="home" aria-label="رجوع">‹</button><b>' + E(title) + '</b><span></span></div>' : '') +
+      '<div class="ph-body' + (back ? '' : ' home') + '">' + body + '</div><button class="ph-home" data-a="close" aria-label="اقفل"></button>', Ph.acts);
+    $('modalP').classList.add('phone'); $('modalP').classList.toggle('app', !!back);
+    if (wasPhone) { var b = $('modalP').querySelector('.ph-body'); b.classList.add('slide'); }
   }
   function clock() { var h = Math.floor(G.S.time), m = Math.floor((G.S.time - h) * 60); return G.num(h) + ':' + (m < 10 ? '٠' : '') + G.num(m); }
   function apps() {
-    var c = G.S.career, a = [['msgs', 'رسايل', '#2f8f5e', 'رسايل'], ['uber', 'أوبر', '#111', 'أوبر'], ['me', 'حسابي', '#3d6fb6', 'أنا']];
-    if (c === 'groom') a.push(['jobs', 'شغلانات', '#e9b20e', 'شغل']);
-    if (c === 'dealer') { a.push(['drug', 'البضاعة', '#7a2d5a', 'بضاعة']); a.push(['guard', 'الحراسة', '#444', 'حماية']); }
-    a.push(['houses', 'بيوت فاضية', '#c8442e', 'بيوت']);
-    a.push(['gang', 'العصابة', '#a3521f', 'عصابة']);
-    a.push(['estate', 'عقارات', '#2a7d8c', 'عقار']);
+    var c = G.S.career, a = [['msgs', 'رسايل', '#25b45a', 'رسايل'], ['uber', 'أوبر', '#222222', 'أوبر'], ['me', 'حسابي', '#3d7fe0', 'أنا']];
+    if (c === 'groom') a.push(['jobs', 'شغلانات', '#f0a500', 'شغل']);
+    if (c === 'dealer') { a.push(['drug', 'البضاعة', '#9b3b8a', 'بضاعة']); a.push(['guard', 'الحراسة', '#4a5866', 'حماية']); }
+    a.push(['houses', 'بيوت فاضية', '#e0503a', 'بيوت']);
+    a.push(['gang', 'العصابة', '#c26a1c', 'عصابة']);
+    a.push(['estate', 'عقارات', '#1f9aa8', 'عقار']);
     return a;
   }
   Ph.open = function () {
     var n = (G.S.msgs || []).filter(function (x) { return !x.r; }).length;
-    var h = '<div class="ph-apps">' + apps().map(function (a) {
-      return '<button class="ph-app" data-a="' + a[0] + '"><i style="background:' + a[2] + '">' + E(a[3]) + '</i>' + E(a[1]) + (a[0] === 'msgs' && n ? ' (' + G.num(n) + ')' : '') + '</button>';
+    var h = '<div class="ph-apps">' + apps().map(function (a, i) {
+      return '<button class="ph-app" style="animation-delay:' + (i * 0.03) + 's" data-a="' + a[0] + '"><i style="background:linear-gradient(160deg,' + a[2] + 'dd,' + a[2] + ')">' + icon(a[0]) + (a[0] === 'msgs' && n ? '<em>' + G.num(n) + '</em>' : '') + '</i><span>' + E(a[1]) + '</span></button>';
     }).join('') + '</div>';
     screen('موبايلك', h);
   };
@@ -233,7 +249,7 @@
     if ((G.S.stock || 0) < o.q) { if (!quiet) G.ui.toast('معاكش بضاعة كفاية للطلب ده'); return false; }
     if (G.S.money < COURIER) { if (!quiet) G.ui.toast('المندوب بـ٢٬٥٠٠ ج'); return false; }
     Ph.orders.splice(i, 1); G.S.money -= COURIER; G.S.stock -= o.q;
-    couriers.push({ o: o, t: 25 + Math.random() * 25 }); G.audio.coin(); return true;
+    couriers.push({ o: o, t: 10 }); G.audio.coin(); return true;
   }
   function updateCouriers(dt) {
     for (var i = couriers.length - 1; i >= 0; i--) {

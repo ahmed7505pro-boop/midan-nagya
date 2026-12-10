@@ -163,7 +163,43 @@
     if (!marker) { marker = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 30, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffcc29, transparent: true, opacity: 0.35, depthWrite: false })); G.scene.add(marker); }
     marker.visible = true; marker.position.set(x, 15, z); marker.material.color.set(color || 0xffcc29); S.markerPos = { x: x, z: z }; S.routeT = 0;
   }
-  function hideMarker() { if (marker) marker.visible = false; S.markerPos = null; S.route = null; }
+  function hideMarker() { if (marker) marker.visible = false; S.markerPos = null; S.route = null; if (gps) gps.visible = false; }
+  // الخط الأصفر على الأرض قدامك: أسهم بتمشي على الطريق لحد المهمة
+  var gps = null;
+  function drawGps(R, pp) {
+    if (!gps) {
+      gps = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+      gps.renderOrder = 2; gps.frustumCulled = false; G.scene.add(gps);
+    }
+    if (!R || R.length < 2) { gps.visible = false; return; }
+    var pts = [], step = 3, carry = 1.5, total = 0, MAX = 130;
+    for (var i = 0; i < R.length - 1 && total < MAX; i++) {
+      var ax = R[i][0], az = R[i][1], bx = R[i + 1][0], bz = R[i + 1][1], dx = bx - ax, dz = bz - az, L = Math.sqrt(dx * dx + dz * dz); if (L < 0.01) continue;
+      var t = carry; while (t < L && total < MAX) { pts.push([ax + dx / L * t, az + dz / L * t, dx / L, dz / L]); t += step; total += step; }
+      carry = t - L;
+    }
+    var pos = [];
+    pts.forEach(function (q, k) {
+      if (G.dist2(q[0], q[1], pp.x, pp.z) < 2.2) return;
+      var fx = q[2], fz = q[3], rx = fz, rz = -fx, y = G.world.groundAt(q[0], q[1]) + 0.07, w = 1.25, len = 1.7, th = 0.55;
+      // سهم على شكل ^ بسمك
+      var tipx = q[0] + fx * len * 0.5, tipz = q[1] + fz * len * 0.5;
+      [-1, 1].forEach(function (sd) {
+        var ox = q[0] - fx * len * 0.5 + rx * w * sd, oz = q[1] - fz * len * 0.5 + rz * w * sd;
+        var ix = ox + fx * th, iz = oz + fz * th, jx = tipx - fx * th, jz = tipz - fz * th;
+        pos.push(ox, y, oz, tipx, y, tipz, jx, y, jz, ox, y, oz, jx, y, jz, ix, y, iz);
+      });
+    });
+    // خط رفيع بيوصل الأسهم ببعض
+    for (var k2 = 0; k2 < pts.length - 1; k2++) {
+      var A = pts[k2], B = pts[k2 + 1]; if (G.dist2(A[0], A[1], pp.x, pp.z) < 2.2 || G.dist2(A[0], A[1], B[0], B[1]) > 3.5) continue;
+      var hw = 0.16, yy = G.world.groundAt(A[0], A[1]) + 0.065, ax2 = A[0] + A[2] * 0.9, az2 = A[1] + A[3] * 0.9, bx2 = B[0] - B[2] * 0.9, bz2 = B[1] - B[3] * 0.9;
+      pos.push(ax2 + A[3] * hw, yy, az2 - A[2] * hw, bx2 + B[3] * hw, yy, bz2 - B[2] * hw, bx2 - B[3] * hw, yy, bz2 + B[2] * hw,
+        ax2 + A[3] * hw, yy, az2 - A[2] * hw, bx2 - B[3] * hw, yy, bz2 + B[2] * hw, ax2 - A[3] * hw, yy, az2 + A[2] * hw);
+    }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    gps.geometry.dispose(); gps.geometry = g; gps.material.side = THREE.DoubleSide; gps.visible = pos.length > 0;
+  }
   S.setMarker = setMarker;
   S.hideMarker = hideMarker;
 
@@ -286,7 +322,7 @@
     if (marker && marker.visible) marker.material.opacity = 0.25 + Math.sin(G.time * 4) * 0.1;
     var pp = G.player.root.position;
     // مسار أصفر للمهمة
-    if (S.markerPos) { S.routeT -= dt; if (S.routeT <= 0) { S.routeT = 1; S.route = G.world.route(pp.x, pp.z, S.markerPos.x, S.markerPos.z); } }
+    if (S.markerPos) { S.routeT -= dt; if (S.routeT <= 0) { S.routeT = 1; S.route = G.world.route(pp.x, pp.z, S.markerPos.x, S.markerPos.z); drawGps(S.route, pp); } if (gps) gps.material.opacity = 0.6 + Math.sin(G.time * 4) * 0.25; }
     var st = S.cur(); if (!st || G.game.inHouse()) return;
     S.stepT += dt;
     if (S.timer > 0) { S.timer -= dt; G.ui.timer(S.timer); if (S.timer <= 0) return S.fail('الوقت خلص!'); } else G.ui.timer(null);
