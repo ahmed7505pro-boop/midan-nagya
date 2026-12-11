@@ -42,7 +42,7 @@
     var h = Math.floor(S.time), mnt = Math.floor((S.time - h) * 60 / 10) * 10, tag = h < 12 ? 'ص' : 'م', h12 = h % 12 || 12;
     var ck = G.num(h12) + ':' + (mnt < 10 ? '٠' : '') + G.num(mnt) + ' ' + tag;
     if (last.c !== ck) { $('clock').textContent = ck; last.c = ck; }
-    var W = G.WEAP[S.equipped], rl = G.player && G.player.reloadT > 0, at = W && W.gun ? (rl ? 'بيعمّر...' : G.num((S.mag || {})[S.equipped] || 0) + ' / ' + G.num((S.ammo || {})[S.equipped] || 0)) : '';
+    var W = G.WEAP[S.equipped], rl = G.player && G.player.reloadT > 0, at = W && W.gun ? G.isRifai() ? '∞' : (rl ? 'بيعمّر...' : G.num((S.mag || {})[S.equipped] || 0) + ' / ' + G.num((S.ammo || {})[S.equipped] || 0)) : '';
     if (last.a !== at) { $('ammo').textContent = at; $('ammo').classList.toggle('hide', !at); last.a = at; }
     var lv = (S.stolen || []).reduce(function (t, x) { return t + x.v; }, 0), lt = lv ? 'مسروقات: ' + G.num(lv) + ' ج' : '';
     if (last.l !== lt) { $('loot').textContent = lt; $('loot').classList.toggle('hide', !lt); last.l = lt; }

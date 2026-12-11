@@ -434,9 +434,10 @@
   Actor.prototype.shoot = function (W) {
     if (this.kind === 'player') {
       if (this.reloadT > 0) return false;
+      if (G.isRifai()) { var rm = G.S.mag || (G.S.mag = {}), ra = G.S.ammo || (G.S.ammo = {}); rm[this.weapon] = W.mag || 30; ra[this.weapon] = 999; }
       var am = G.S.ammo || (G.S.ammo = {}), mg = G.S.mag || (G.S.mag = {}), k = this.weapon;
       if (!(mg[k] > 0)) { if (!A.reload(this)) { this.cd = 0.4; G.ui.toast('خلصت الطلقات! اشتري من المخزن السري'); G.audio.click(); } return false; }
-      mg[k]--; if (!mg[k] && am[k] > 0) A.reload(this);
+      if (!G.isRifai()) { mg[k]--; if (!mg[k] && am[k] > 0) A.reload(this); }
     }
     this.cd = W.cd; this.aimT = 0.6; this.atkCount = (this.atkCount || 0) + 1;
     var self = this, p = this.root.position, best = null, bd = 1e9;

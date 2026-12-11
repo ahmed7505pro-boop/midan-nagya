@@ -80,14 +80,19 @@
   game.maxHp = function () { return G.isRifai() ? 300 : G.S.career === 'sarsagy' ? 225 : 100; };
   // رفاعي الدسوقي: جسم معضّل، أصلع، دقن رفيعة محددة، أسمراني، وبدلة سودا نضيفة.. ومعاه كل الأسلحة
   game.setupRifai = function () {
-    var S = G.S; S.look = { skin: '#9a6a44', hairStyle: 'bald', hair: '#140f0c', brows: 'thick', beard: 'thin', mus: '', body: 'muscle' };
+    var S = G.S; S.look = { skin: '#9a6a44', hairStyle: 'bald', hair: '#140f0c', brows: 'thick', beard: 'thin', mus: '', body: 'normal' };
     S.clothes = { shirt: '#1a1a1c', pants: '#111111', cap: '', suit: true };
     S.money = G.RIFAI_M; S.weapons = Object.keys(G.WEAP); S.ammo = S.ammo || {}; S.mag = S.mag || {};
     S.weapons.forEach(function (k) { var W = G.WEAP[k]; if (W.gun) { S.ammo[k] = Math.max(S.ammo[k] || 0, W.ammo * 10); S.mag[k] = W.mag; } });
     S.quick = ['ak', 'pistol', 'saif']; S.guards = 0;
+    // داخل وكل حاجة معمولة: المهمات كلها، والمركبات، والعقارات، والعصابة كاملة
+    G.story.M.forEach(function (m) { S.done[m.id] = true; }); S.rep = 100;
+    S.vehicles = Object.keys(G.VTYPES).filter(function (t) { return G.VTYPES[t].price > 0; }).map(function (t) { return { type: t, color: null }; });
+    S.estates = {}; G.phone.ESTATE.forEach(function (e) { S.estates[e.k] = 1; });
+    S.gang = 14; S.gangLv = 5; S.gangPaid = true; S.introDone = true;
     if (G.player) { game.refreshLook(); game.equip('ak'); }
   };
-  game.applyCareer = function () { if (G.isRifai() && !G.S.rifaiSet) { G.S.rifaiSet = 1; game.setupRifai(); } var P = G.player; if (!P) return; var m = game.maxHp(); if (P.maxHp !== m) { P.maxHp = m; P.hp = m; } };
+  game.applyCareer = function () { if (G.isRifai() && G.S.rifaiSet !== 2) { G.S.rifaiSet = 2; game.setupRifai(); } var P = G.player; if (!P) return; var m = game.maxHp(); if (P.maxHp !== m) { P.maxHp = m; P.hp = m; } };
   function makePlayer() {
     var mh = game.maxHp(), P = new G.actors.Actor({ kind: 'player', x: G.S.pos[0], z: G.S.pos[2], hp: mh, look: game.playerLook() });
     P.maxHp = mh; P.hp = Math.min(mh, G.S.hp || mh); P.r = 0.36;
@@ -172,12 +177,13 @@
     if (G.rifaiHunt) { lostT = 0; decayT = 0; }
     else if (G.time - lastCrimeT > 25 && foot > 6) { decayT += dt; if (decayT > 20) { decayT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تهدى' : 'الحكومة سابتك'); return; } }
     var v = G.veh.cur, slow = !v || Math.abs(v.speed) < 2;
-    if (!G.rifaiHunt && !P.ko() && slow && near < (v ? 3 : 1.3)) { bustT += dt; if (bustT > (v ? 3 : 2.2)) return game.busted(); }
+    if (!G.rifaiHunt && !G.isRifai() && !P.ko() && slow && near < (v ? 3 : 1.3)) { bustT += dt; if (bustT > (v ? 3 : 2.2)) return game.busted(); }
     else bustT = Math.max(0, bustT - dt);
     if (near > 28 && !G.rifaiHunt) { lostT += dt; if (lostT > 7) { lostT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تتوه منك' : 'تهت منهم! الحكومة سابتك'); } }
     else lostT = 0;
   }
   game.busted = function () {
+    if (G.isRifai()) return;
     if (game.mode !== 'play') return;
     G.story.fail('اتمسكت!', true);
     var lost = G.isRifai() ? 0 : Math.min(10000, Math.floor(G.S.money * 0.2)), w = G.isRifai() ? 'fist' : G.S.equipped, lostW = '';
@@ -507,6 +513,12 @@
     G.story.start(G.story.byId('m1'));
     G.save(true);
   }
+  // رفاعي: من غير مقدمة، على طول في الشارع
+  function rifaiStart() {
+    var s = G.world.places.stop, P = G.player; P.root.position.set(s.x, 0, s.z); P.yaw = s.yaw; camYaw = P.yaw; camInit = false;
+    $('skip').classList.add('hide'); $('hud').classList.remove('hide'); game.mode = 'play';
+    G.ui.big('رفاعي الدسوقي', 2500); G.save(true);
+  }
   $('skip').onclick = function () { if (intro) { intro.stage = 2; endIntro(); } };
 
   // ---------- القائمة والبداية ----------
@@ -523,8 +535,9 @@
     G.audio.init(); G.audio.ambient(true);
     if (fresh) { G.S = G.newState(); G.store.del('midan_save_v2'); } else G.load();
     resetWorld();
+    if (!fresh && G.isRifai()) game.applyCareer();
     $('menu').classList.add('hide');
-    if (fresh) { game.openCreator(function () { if (G.player) game.refreshLook(); G.ui.career(function () { game.applyCareer(); G.actors.respawnFollowers(); G.phone.welcome(); startIntro(); }); }); }
+    if (fresh) { game.openCreator(function () { if (G.player) game.refreshLook(); G.ui.career(function () { game.applyCareer(); G.actors.respawnFollowers(); G.phone.welcome(); if (G.isRifai()) rifaiStart(); else startIntro(); }); }); }
     else if (!G.S.introDone) startIntro();
     else { game.mode = 'play'; $('hud').classList.remove('hide'); G.ui.big('ميدان نجيّة', 1500); camInit = false; camYaw = G.player.yaw; }
     fpsT = 0; fpsN = 0; fpsChecked = false;
