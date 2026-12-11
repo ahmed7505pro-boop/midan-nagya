@@ -1,0 +1,20 @@
+{
+  "name": "midan-nagya",
+  "version": "8.2.0",
+  "description": "ميدان نجيّة",
+  "author": "Midan Nagya",
+  "main": "main.js",
+  "private": true,
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.midan.nagya",
+    "productName": "Midan Nagya",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "app/**", "build/icon.png"],
+    "win": { "target": "nsis", "icon": "build/icon.png", "artifactName": "midan-nagya-setup.exe" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "ميدان نجيّة", "uninstallDisplayName": "ميدان نجيّة" }
+  }
+}
