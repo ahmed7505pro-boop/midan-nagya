@@ -409,14 +409,21 @@
       var GW = G.WEAP[G.S.equipped];
       if (I.aimT) { I.aimT = false; if (GW && GW.gun) P.aiming = !P.aiming; }
       if (!GW || !GW.gun) P.aiming = false;
+      // الكاميرا ثابتة ورا الشخصية: يمين وشمال بيلفّوا الاتنين مع بعض، وقدام وورا بيمشّوا
+      // (وإنت منشّن بس: يمين وشمال بيمشّوك على جنب)
+      var turnMode = !P.aiming && !G.settings.fp;
+      if (turnMode && Math.abs(mv.x) > 0.12 && !P.dead()) camYaw -= mv.x * (I.run ? 2.4 : 2.1) * dt;
+      var mx2 = turnMode ? 0 : mv.x, my2 = turnMode && Math.abs(mv.x) > 0.12 && Math.abs(mv.y) < 0.25 ? 0 : mv.y;
       var fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
-      var dx = fx * -mv.y + rx * mv.x, dz = fz * -mv.y + rz * mv.x, l = Math.sqrt(dx * dx + dz * dz);
+      var dx = fx * -my2 + rx * mx2, dz = fz * -my2 + rz * mx2, l = Math.sqrt(dx * dx + dz * dz);
+      P.back = turnMode && my2 > 0.15;
       // زي فورت نايت: ماسك سلاح نار = الشخصية باصة مكان الكاميرا
       var gunUp = GW && GW.gun;
       // الشخصية جسمها باصص مكان ما الكاميرا باصة على طول (زي فورت نايت)
-      if (P.aiming || G.settings.fp) P.yaw = camYaw; else if (!P.sit && !P.dead()) P.yaw = G.angLerp(P.yaw, camYaw, Math.min(1, dt * (gunUp ? 16 : 10)));
+      if (camTurn != null) { camYaw = G.angLerp(camYaw, camTurn, Math.min(1, dt * 14)); if (Math.abs(Math.atan2(Math.sin(camTurn - camYaw), Math.cos(camTurn - camYaw))) < 0.05) camTurn = null; }
+      if (!P.sit && !P.dead()) P.yaw = camYaw;
       if (l > 0.15) {
-        var sp = (P.aiming ? 2.2 : I.run ? 6.5 : 3.3) * Math.min(1, l);
+        var sp = (P.aiming ? 2.2 : P.back ? 2.4 : I.run ? 6.5 : 3.3) * Math.min(1, l);
         if (false) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
         P.move(dx / l * sp * dt, dz / l * sp * dt); P.speed = sp;
       } else P.speed = 0;
@@ -480,16 +487,16 @@
   }
   // النيشان بيوسع لما تضرب أو تتحرك، ويضيق لما تثبت
   function spreadNow(W) {
-    var P = G.player, base = W.auto ? 0.012 : W.dmg > 50 ? 0.03 : 0.006;
-    if (!P.aiming) base += W.dmg > 50 ? 0.03 : 0.022; // من غير تنشين: الطلقة بتتفرّق أكتر
-    return base + bloom + (P.speed > 0.5 ? 0.018 : 0) + (G.settings.fp ? -0.002 : 0);
+    var P = G.player, base = W.auto ? 0.004 : W.dmg > 50 ? 0.018 : 0.002;
+    if (!P.aiming) base += W.dmg > 50 ? 0.015 : 0.008; // من غير تنشين: الطلقة بتتفرّق أكتر
+    return base + bloom + (P.speed > 0.5 ? 0.006 : 0) + (G.settings.fp ? -0.002 : 0);
   }
   game.aimShot = function (W) {
     camera.getWorldDirection(aimF); aimR.crossVectors(aimF, camera.up).normalize(); aimU.crossVectors(aimR, aimF).normalize();
     var sp = spreadNow(W), a = Math.random() * 6.283, m = Math.sqrt(Math.random()) * sp;
     var dx = aimF.x + (aimR.x * Math.cos(a) + aimU.x * Math.sin(a)) * m, dy = aimF.y + (aimR.y * Math.cos(a) + aimU.y * Math.sin(a)) * m, dz = aimF.z + (aimR.z * Math.cos(a) + aimU.z * Math.sin(a)) * m;
     var l = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    bloom = Math.min(0.06, bloom + (W.auto ? 0.007 : W.dmg > 50 ? 0.03 : 0.016));
+    bloom = Math.min(0.015, bloom + (W.auto ? 0.0015 : W.dmg > 50 ? 0.008 : 0.004));
     return rayPick(camera.position.x, camera.position.y, camera.position.z, dx / l, dy / l, dz / l, W.range);
   };
   function updateAim(dt) {
@@ -501,7 +508,7 @@
     var r = rayPick(camera.position.x, camera.position.y, camera.position.z, aimF.x, aimF.y, aimF.z, W.range);
     game.aimTarget = r.t;
     $('cross').classList.toggle('hit', !!r.t);
-    var g = Math.round(4 + spreadNow(W) * 420); if (g !== updateAim.g) { updateAim.g = g; $('cross').style.setProperty('--g', g + 'px'); }
+    var g = Math.round(4 + spreadNow(W) * 600); if (g !== updateAim.g) { updateAim.g = g; $('cross').style.setProperty('--g', g + 'px'); }
   }
   // ---------- الكاميرا ----------
   var camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(), camInit = false, camF = new THREE.Vector3();
@@ -509,6 +516,7 @@
   var FX = { stop: 0, shake: 0, kick: 0 };
   G.fx = { hitStop: function (t) { FX.stop = Math.max(FX.stop, t); }, shake: function (a) { FX.shake = Math.max(FX.shake, a); }, recoil: function (a) { FX.kick += a; } };
   game.camYaw = function () { return camYaw; };
+  var camTurn = null; game.turnTo = function (y) { camTurn = y; };
   var dragT = 0, recAcc = 0, camAim = false, snapT = 0, snapTo = null, vm = null, vmType = '', vmKick = 0;
   game.vmKick = function (a) { vmKick = Math.min(0.12, vmKick + a); };
   // السلاح اللي قدام عينك في منظور الفيرست بيرسون
@@ -575,8 +583,8 @@
     // أول ما تنشّن: الكاميرا تتعدل على أقرب حد قدامك (مساعدة خفيفة)
     if (aim && !camAim) { camAim = true; snapT = 0.28; snapTo = aimAssist(); }
     if (!aim) camAim = false;
-    // مساعدة التنشين (٤٠٪): وإنت منشّن، النيشان بينجذب شوية ناحية صدر أقرب حد جنبه
-    if (aim && snapT <= 0) { var as = assistDir(); if (as) { var pull = Math.min(0.25, dt * 6) * 0.4 * (dragT > 0 ? 0.3 : 1); camYaw = G.angLerp(camYaw, as.yaw, pull); camPitch = G.lerp(camPitch, as.pitch, pull); } }
+    // مساعدة التنشين (٧٠٪): وإنت منشّن، النيشان بينجذب شوية ناحية صدر أقرب حد جنبه
+    if (aim && snapT <= 0) { var as = assistDir(); if (as) { var pull = Math.min(0.25, dt * 6) * 0.7 * (dragT > 0 ? 0.35 : 1); camYaw = G.angLerp(camYaw, as.yaw, pull); camPitch = G.lerp(camPitch, as.pitch, pull); } }
     if (snapT > 0) { snapT -= dt; var kk = Math.min(1, dt * 14); if (snapTo) { camYaw = G.angLerp(camYaw, snapTo.yaw, kk); camPitch = G.lerp(camPitch, snapTo.pitch, kk); } else if (camPitch > 0.12) camPitch = G.lerp(camPitch, 0.08, kk); }
     var cp = Math.cos(camPitch);
     camF.set(Math.sin(camYaw) * cp, -Math.sin(camPitch), Math.cos(camYaw) * cp);

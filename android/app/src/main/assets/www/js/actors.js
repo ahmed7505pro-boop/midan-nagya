@@ -289,7 +289,7 @@
     if (st.air && G.ANIMS) { clipPose(b, 'jump', Math.min(0.2 + (st.airT || 0) * 0.8, G.ANIMS.jump.d * 0.62), null, 0); b.hips.position.y = Math.min(b.hips.position.y, 0.95); }
     else if (sp > 0.25 && G.ANIMS) {
       var wr = G.clamp((sp - 3.6) / 2.4, 0, 1), D = G.lerp(2.3, 3.9, wr);
-      u.ph = ((u.ph || 0) + dt * sp / D) % 1;
+      u.ph = ((u.ph || 0) + (st.back ? -1 : 1) * dt * sp / D) % 1; if (u.ph < 0) u.ph += 1;
       clipPose(b, 'walk', u.ph * G.ANIMS.walk.d, 'run', wr, u.ph * G.ANIMS.run.d);
     } else if (G.ANIMS) clipPose(b, 'idle', (u.t * 0.9) % G.ANIMS.idle.d, null, 0);
     if (st.atk >= 0) {
@@ -427,7 +427,7 @@
     this.cd = W.cd * (this.combo === 2 ? 1.25 : 0.85); this.atkT = 0; this.atkCount = (this.atkCount || 0) + 1; this.pendingHit = this.combo === 2 ? 0.24 : 0.12; G.audio.swing();
     if (this.kind === 'player') {
       // تثبيت على أقرب حد قدامك: بيلف ناحيته ويقرب خطوة
-      var t = A.lockFor(this, 3.4); if (t) { var q = t.root.position, p = this.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz); this.yaw = Math.atan2(dx, dz); if (d > 1.25) this.lunge = { x: dx / d, z: dz / d, d: Math.min(d - 1.1, 1.2) }; }
+      var t = A.lockFor(this, 3.4); if (t) { var q = t.root.position, p = this.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz); this.yaw = Math.atan2(dx, dz); if (this.kind === 'player' && G.game.turnTo) G.game.turnTo(this.yaw); if (d > 1.25) this.lunge = { x: dx / d, z: dz / d, d: Math.min(d - 1.1, 1.2) }; }
     }
     return true;
   };
@@ -471,7 +471,7 @@
         A.dmgNum(R.x, R.y + 0.5, R.z, agd, R.head);
         G.ui.hitMark && G.ui.hitMark(bt.dead() ? 'kill' : R.head ? 'head' : 'body');
       }
-      G.fx.shake(W.dmg > 50 ? 0.12 : 0.04); G.fx.recoil(W.dmg > 50 ? 0.04 : W.auto ? 0.0045 : 0.014); G.game.vmKick && G.game.vmKick(W.dmg > 50 ? 0.09 : 0.04);
+      G.fx.shake(W.dmg > 50 ? 0.12 : 0.04); G.fx.recoil(W.dmg > 50 ? 0.02 : W.auto ? 0.0018 : 0.006); G.game.vmKick && G.game.vmKick(W.dmg > 50 ? 0.09 : 0.04);
       if (G.net) G.net.tryHit(p, afx, afz, W); G.game.crime(1, 'ضرب نار في الشارع!', 0.25);
       return true;
     }
@@ -552,7 +552,7 @@
     if (this.pendingHit > 0) { this.pendingHit -= dt; if (this.pendingHit <= 0) this.resolveHit(); }
     this.root.rotation.y = this.yaw;
     if (this.barT > 0) { this.barT -= dt; if (this.barT <= 0 && !this.alwaysBar) this.bar.visible = false; }
-    var st = { speed: this.speed, atk: -1, seat: null, dead: 0, hurt: 0, air: this.y > G.world.groundAt(this.root.position.x, this.root.position.z) + 0.05 };
+    var st = { speed: this.speed, back: !!this.back, atk: -1, seat: null, dead: 0, hurt: 0, air: this.y > G.world.groundAt(this.root.position.x, this.root.position.z) + 0.05 };
     if (this.state === 'dead') { this.deadT += dt; st.dead = Math.min(1, this.deadT / 0.7); }
     else {
       if (this.atkT >= 0) { this.atkT += dt / (this.atkDur || 0.35); if (this.atkT >= 1) this.atkT = -1; else { st.atk = this.atkT; st.atkType = this.atkType || 0; } }
