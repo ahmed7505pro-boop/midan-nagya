@@ -12,6 +12,8 @@
     clearTimeout(toastT); toastT = setTimeout(function () { el.style.opacity = 0; }, ms || 2200);
   };
   // إشعار صغير جنب الموبايل (مش في نص الشاشة)
+  var hmT = null;
+  U.hitMark = function () { var c = $('cross'); c.classList.remove('hm'); void c.offsetWidth; c.classList.add('hm'); clearTimeout(hmT); hmT = setTimeout(function () { c.classList.remove('hm'); }, 160); };
   var notifT = null;
   U.notif = function (from, text) {
     var el = $('notif'); $('notifF').textContent = from; $('notifT').textContent = text.length > 70 ? text.slice(0, 68) + '…' : text;

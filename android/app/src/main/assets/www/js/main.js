@@ -255,6 +255,7 @@
       var hs = G.world.houses[hi]; if (G.dist2(pp.x, pp.z, hs.x, hs.z) < 2.2) return G.S.robbed[hs.id] === G.S.days ? { k: 'locked', label: 'اتسرق' } : { k: 'house', h: hs, label: 'اكسر' };
     }
     var hb = G.world.places.homeBed; if (hb && G.dist2(pp.x, pp.z, hb.x, hb.z) < 2.6) return { k: 'bed', label: 'نام' };
+    var yg = G.youth && G.youth.near(pp, 2.6); if (yg) return { k: 'youth', g: yg, label: 'اتحداهم' };
     {
       var mv = null, md = 2.6;
       G.actors.list.forEach(function (a) { if (a.kind === 'resident' && !a.dead() && !a.mugged && !(a.heldT > 0) && !(a.giveT > 0)) { var d2 = G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z); if (d2 < md) { md = d2; mv = a; } } });
@@ -270,6 +271,7 @@
     else if (t.k === 'npc') G.story.talkTo(t.n);
     else if (t.k === 'veh') game.enterVehicle(t.v);
     else if (t.k === 'bed') sleep();
+    else if (t.k === 'youth') G.youth.challenge(t.g);
     else if (t.k === 'uber') G.phone.takeRide();
     else if (t.k === 'mug') { t.a.heldT = 2.2; t.a.fleeT = 0; t.a.speed = 0; G.player.yaw = Math.atan2(t.a.root.position.x - G.player.root.position.x, t.a.root.position.z - G.player.root.position.z); G.player.attack && (G.player.aimT = 2.2); G.ui.toast('هات اللي معاك!'); }
     else if (t.k === 'house') startBreak(t.h);
@@ -424,6 +426,9 @@
   }
   // ---------- الكاميرا ----------
   var camTgt = new THREE.Vector3(), camPos = new THREE.Vector3(), camInit = false;
+  // إحساس الضرب: هزة كاميرا، وقفة لحظية، ورجّة السلاح
+  var FX = { stop: 0, shake: 0, kick: 0 };
+  G.fx = { hitStop: function (t) { FX.stop = Math.max(FX.stop, t); }, shake: function (a) { FX.shake = Math.max(FX.shake, a); }, recoil: function (a) { FX.kick += a; } };
   function updateCamera(dt) {
     if (G.debugCam) { var dc = G.debugCam, pr = G.player.root.position; camera.position.set(pr.x + dc[0], dc[1], pr.z + dc[2]); camera.lookAt(pr.x, dc[3], pr.z); return; }
     var s = G.settings.sens || 1;
@@ -446,6 +451,8 @@
     var want = new THREE.Vector3(camTgt.x - Math.sin(camYaw) * Math.cos(camPitch) * d, camTgt.y + Math.sin(camPitch) * d, camTgt.z - Math.cos(camYaw) * Math.cos(camPitch) * d);
     if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * (aim ? 18 : 10)));
     camera.position.copy(camPos);
+    if (FX.shake > 0.001) { camera.position.x += (Math.random() - 0.5) * FX.shake; camera.position.y += (Math.random() - 0.5) * FX.shake; camera.position.z += (Math.random() - 0.5) * FX.shake; FX.shake *= Math.exp(-dt * 14); }
+    if (FX.kick > 0.0005) { camPitch = G.clamp(camPitch - FX.kick * 0.6, 0.02, 1.1); camTgt.y += FX.kick * 3; FX.kick *= Math.exp(-dt * 18); }
     if (aim) camera.lookAt(camTgt.x + Math.sin(camYaw) * 12, camTgt.y + 0.2 - Math.sin(camPitch) * 6, camTgt.z + Math.cos(camYaw) * 12); else camera.lookAt(camTgt);
   }
 
@@ -507,7 +514,7 @@
     fpsT = 0; fpsN = 0; fpsChecked = false;
   }
   function resetWorld() {
-    G.story.cleanupAll(); G.story.active = null;
+    G.story.cleanupAll(); G.story.active = null; if (G.youth) G.youth.clear();
     if (G.player) G.player.remove();
     G.actors.list.slice().forEach(function (a) { if (a.kind !== 'friend' && a.kind !== 'sitter' && a.kind !== 'kid') a.remove(); });
     G.veh.list.slice().forEach(function (v) { v.remove(); }); G.veh.policeCars = []; G.veh.cur = null; ownedVeh = null; game.ownedOut = -1;
@@ -538,6 +545,7 @@
   function loop() {
     requestAnimationFrame(loop);
     var dt = Math.min(clock.getDelta(), 0.05);
+    if (FX.stop > 0) { FX.stop -= dt; dt *= 0.12; } // وقفة صغيرة لما الضربة تيجي
     G.time += dt;
     var paused = G.ui.open || game.mode === 'fade';
     if (game.mode === 'create') {
@@ -557,7 +565,7 @@
         var nt = G.S.time + dt * 24 / 600; if (nt >= 24) { G.S.days = (G.S.days || 0) + 1; G.phone.newDay(); } G.S.time = nt % 24;
         updatePlayer(dt); updateBreak(dt); updateRob(dt); G.phone.update(dt); G.actors.update(dt); G.actors.updateBalls(dt); G.actors.updateAnimals(dt); G.veh.update(dt); G.story.update(dt); G.fight.update(dt); policeUpdate(dt);
         hornT -= dt; if (hornT <= 0) { hornT = G.rand(4, 10); G.audio.farHorn(); }
-        G.actors.updateFx(dt); G.actors.updateTracers(dt);
+        G.actors.updateFx(dt); G.actors.updateTracers(dt); G.actors.updateCombatFx(dt); G.actors.updateLock(G.player); if (G.youth) G.youth.update(dt);
       } else if (G.veh.cur) G.audio.engine(true, 0, G.veh.cur.type);
       updateCamera(paused ? 0 : dt);
       G.world.setTime(G.S.time, scene, G.player.root.position);

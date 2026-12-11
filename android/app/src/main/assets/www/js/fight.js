@@ -86,7 +86,8 @@
       }
     });
     G.ui.objective(G.T('خلّص على ' + cur.g.n) + ' (' + G.num(enemies.filter(function (e) { return !e.dead(); }).length) + ')');
-    if (G.dist2(pp.x, pp.z, V.cage.x, V.cage.z) > V.cageH + 6) { lose('هربت من القفص!'); return; }
+    if (cur.street) { if (G.dist2(pp.x, pp.z, cur.c.x, cur.c.z) > 40) { lose('هربت من الجولة!'); return; } }
+    else if (G.dist2(pp.x, pp.z, V.cage.x, V.cage.z) > V.cageH + 6) { lose('هربت من القفص!'); return; }
     if (enemies.every(function (e) { return e.dead(); })) {
       endT += dt; if (endT > 1.2) win();
     }
@@ -103,10 +104,19 @@
   }
   function lose(why) {
     var g = cur.g, paid = Math.min(G.S.money, g.stake); G.S.money -= paid;
-    var gate = G.world.places.victoria.gate;
+    var gate = cur.street ? cur.c : G.world.places.victoria.gate;
     cleanup();
     G.game.respawn(gate, why || 'خسرت الجولة', 'دفعت ' + G.num(paid) + ' ج لـ' + g.n);
   }
   F.lose = function () { lose('خسرت الجولة'); };
   F.start = function (gi) { start(gi); };
+  // جولة في الشارع مع شلة شباب (من غير قفص)
+  F.startStreet = function (o) {
+    cur = { g: { n: o.name, stake: o.stake, rep: o.rep }, street: true, c: o.c }; F.on = true; endT = 0; ours = [];
+    enemies = o.members; G.ui.big('جولة!', 1500);
+    enemies.forEach(function (e) {
+      e.kind = 'gang'; e.arena = true; e.aggro = true; e.maxHp = e.hp = 110; e.dmgMul = 0.55; e.walkTo = null; e.onHit = null; e.onDie = null;
+      e.weapon = Math.random() < 0.3 ? 'khashaba' : 'fist'; G.actors.setWeapon(e.model, e.weapon);
+    });
+  };
 })();
