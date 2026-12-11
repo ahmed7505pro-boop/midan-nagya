@@ -458,7 +458,7 @@
       var score = d * (2 - c); if (score < bd) { bd = score; best = t; }
     });
     // تنشين حقيقي: الطلقة رايحة مكان علامة النيشان (مع رعشة بسيطة)، والراس ضربتها أقوى
-    if (self.kind === 'player' && G.game.aimShot && !this.inVeh) {
+    if (self.kind === 'player' && this.aiming && G.game.aimShot && !this.inVeh) {
       var R = G.game.aimShot(W), bt = R.t;
       self.yaw = Math.atan2(R.x - p.x, R.z - p.z);
       var afx = Math.sin(self.yaw), afz = Math.cos(self.yaw), mx = p.x + afx * 0.6 - afz * 0.2, mz = p.z + afz * 0.6 + afx * 0.2;

@@ -4,7 +4,7 @@
   var $ = G.$, I = G.input;
   var game = G.game = { mode: 'load', ownedOut: -1 };
   var renderer, scene, camera, clock = new THREE.Clock();
-  var camYaw = 0, camPitch = 0.16, camDragT = 0, camDist = 5;
+  var camYaw = 0, camPitch = 0.35, camDragT = 0, camDist = 5;
   G.time = 0;
 
   // ---------- تجهيز الرسم ----------
@@ -418,10 +418,10 @@
       // الشخصية جسمها باصص مكان ما الكاميرا باصة على طول (زي فورت نايت)
       if (camTurn != null) { camYaw = G.angLerp(camYaw, camTurn, Math.min(1, dt * 14)); if (Math.abs(Math.atan2(Math.sin(camTurn - camYaw), Math.cos(camTurn - camYaw))) < 0.05) camTurn = null; }
       // الشخصية جسمها باصص مكان ما الكاميرا باصة (زي فورت نايت)
-      if (P.aiming || G.settings.fp) P.yaw = camYaw; else if (!P.sit && !P.dead()) P.yaw = G.angLerp(P.yaw, camYaw, Math.min(1, dt * (gunUp ? 16 : 10)));
+      if (P.aiming || G.settings.fp) P.yaw = camYaw;
       if (l > 0.15) {
         var sp = (P.aiming ? 2.2 : P.back ? 2.4 : I.run ? 6.5 : 3.3) * Math.min(1, l);
-        if (false) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
+        if (!P.aiming && !G.settings.fp) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
         P.move(dx / l * sp * dt, dz / l * sp * dt); P.speed = sp;
       } else P.speed = 0;
       // الرشاش: دوس واسند يضرب على طول
@@ -497,7 +497,7 @@
     return rayPick(camera.position.x, camera.position.y, camera.position.z, dx / l, dy / l, dz / l, W.range);
   };
   function updateAim(dt) {
-    var P = G.player, W = G.WEAP[G.S.equipped], on = !!P.aiming || !!(W && W.gun && !G.veh.cur);
+    var P = G.player, W = G.WEAP[G.S.equipped], on = !!P.aiming;
     bloom *= Math.exp(-(dt || 0.016) * 5);
     $('cross').classList.toggle('hide', !on); $('bAim').classList.toggle('hide', !(W && W.gun) || !!G.veh.cur); $('bAim').classList.toggle('on', !!P.aiming);
     game.aimTarget = null; if (!on) return;
@@ -593,10 +593,10 @@
       camera.position.copy(camPos); camInit = false;
     } else {
       if (P.model.userData.mesh) P.model.userData.mesh.visible = true;
-      // كاميرا زي فورت نايت: ورا الكتف اليمين، والشخصية على شمال الشاشة
-      camDist = G.lerp(camDist, v ? (v.type === 'bus' ? 10 : 7.5) : aim ? 2.7 : 3.6, Math.min(1, dt * (aim ? 10 : 5)));
-      var sh = v ? 0 : aim ? 0.95 : 0.85;
-      camTgt.set(p.x - Math.cos(camYaw) * sh, (v ? 1.6 : aim ? 1.72 : 1.78), p.z + Math.sin(camYaw) * sh);
+      // الكاميرا ورا الشخصية في النص، ووإنت منشّن بتروح ورا الكتف
+      camDist = G.lerp(camDist, v ? (v.type === 'bus' ? 10 : 7.5) : aim ? 2.6 : 4.8, Math.min(1, dt * (aim ? 9 : 3)));
+      var sh = aim ? 0.75 : 0;
+      camTgt.set(p.x - Math.cos(camYaw) * sh, (v ? 1.6 : aim ? 1.68 : 1.5), p.z + Math.sin(camYaw) * sh);
       var d = camDist;
       // ماتدخلش الكاميرا جوه المباني
       for (var k = 0.6; k < camDist; k += 0.4) {
@@ -605,7 +605,7 @@
       }
       // وإنت باصص لفوق: الكاميرا تنزل لحد الأرض وتفضل ورا الشخصية
       var want = new THREE.Vector3(camTgt.x - camF.x * d, Math.max(0.3, camTgt.y - camF.y * d), camTgt.z - camF.z * d);
-      if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * (aim ? 22 : 16)));
+      if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * (aim ? 20 : 10)));
       camera.position.copy(camPos);
     }
     if (FX.shake > 0.001) { camera.position.x += (Math.random() - 0.5) * FX.shake; camera.position.y += (Math.random() - 0.5) * FX.shake; camera.position.z += (Math.random() - 0.5) * FX.shake; FX.shake *= Math.exp(-dt * 14); }
