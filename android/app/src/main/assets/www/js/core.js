@@ -148,7 +148,7 @@ G.audio = (function () {
 G.input = { mx: 0, my: 0, run: false, atk: false, int: false, horn: false, camDX: 0, camDY: 0, keys: {} };
 G.setupInput = function () {
   var I = G.input, joy = G.$('joy'), knob = G.$('knob'), kI = knob.firstElementChild;
-  var jId = null, jx = 0, jy = 0, camId = null, cx = 0, cy = 0;
+  var jId = null, jx = 0, jy = 0, camT = I._camT = {};
   joy.addEventListener('touchstart', function (e) {
     e.preventDefault(); var t = e.changedTouches[0]; if (jId !== null) return;
     jId = t.identifier; jx = t.clientX; jy = t.clientY;
@@ -161,8 +161,8 @@ G.setupInput = function () {
         var dx = t.clientX - jx, dy = t.clientY - jy, l = Math.sqrt(dx * dx + dy * dy), m = 50;
         if (l > m) { dx *= m / l; dy *= m / l; }
         I.mx = dx / m; I.my = dy / m; kI.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
-      } else if (t.identifier === camId) {
-        I.camDX += t.clientX - cx; I.camDY += t.clientY - cy; cx = t.clientX; cy = t.clientY;
+      } else if (camT[t.identifier]) {
+        var c = camT[t.identifier]; I.camDX += t.clientX - c.x; I.camDY += t.clientY - c.y; c.x = t.clientX; c.y = t.clientY;
       }
     }
   }
@@ -170,14 +170,14 @@ G.setupInput = function () {
     for (var i = 0; i < e.changedTouches.length; i++) {
       var t = e.changedTouches[i];
       if (t.identifier === jId) { jId = null; I.mx = I.my = 0; knob.style.display = 'none'; kI.style.transform = ''; }
-      if (t.identifier === camId) camId = null;
+      delete camT[t.identifier];
     }
   }
   window.addEventListener('touchmove', jMove, { passive: false });
   window.addEventListener('touchend', jEnd); window.addEventListener('touchcancel', jEnd);
   // سحب الكاميرا من أي مكان فاضي في الشاشة
   G.$('gl').addEventListener('touchstart', function (e) {
-    var t = e.changedTouches[0]; if (camId !== null) return; camId = t.identifier; cx = t.clientX; cy = t.clientY;
+    var t = e.changedTouches[0]; camT[t.identifier] = { x: t.clientX, y: t.clientY };
   }, { passive: true });
   var md = false, lx = 0, ly = 0;
   G.$('gl').addEventListener('mousedown', function (e) { md = true; lx = e.clientX; ly = e.clientY; });
@@ -186,7 +186,9 @@ G.setupInput = function () {
   I.held = {};
   function hold(id, key) {
     var b = G.$(id);
-    b.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); I[key] = true; I.held[key] = true; G.audio.init(); }, { passive: false });
+    b.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); I[key] = true; I.held[key] = true; G.audio.init();
+      // زرار الضرب والتنشين: تقدر تسحب صباعك عليهم عشان تحرك مكان النيشان
+      if (key === 'atk' || key === 'aimT') { var t = e.changedTouches[0]; camT[t.identifier] = { x: t.clientX, y: t.clientY }; } }, { passive: false });
     b.addEventListener('touchend', function () { I.held[key] = false; }); b.addEventListener('touchcancel', function () { I.held[key] = false; });
     b.addEventListener('mousedown', function () { I[key] = true; I.held[key] = true; });
     window.addEventListener('mouseup', function () { I.held[key] = false; });

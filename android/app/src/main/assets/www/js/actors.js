@@ -471,7 +471,7 @@
         A.dmgNum(R.x, R.y + 0.5, R.z, agd, R.head);
         G.ui.hitMark && G.ui.hitMark(bt.dead() ? 'kill' : R.head ? 'head' : 'body');
       }
-      G.fx.shake(W.dmg > 50 ? 0.12 : 0.04); G.fx.recoil(W.dmg > 50 ? 0.07 : W.auto ? 0.018 : 0.03); G.game.vmKick && G.game.vmKick(W.dmg > 50 ? 0.09 : 0.04);
+      G.fx.shake(W.dmg > 50 ? 0.12 : 0.04); G.fx.recoil(W.dmg > 50 ? 0.04 : W.auto ? 0.0045 : 0.014); G.game.vmKick && G.game.vmKick(W.dmg > 50 ? 0.09 : 0.04);
       if (G.net) G.net.tryHit(p, afx, afz, W); G.game.crime(1, 'ضرب نار في الشارع!', 0.25);
       return true;
     }

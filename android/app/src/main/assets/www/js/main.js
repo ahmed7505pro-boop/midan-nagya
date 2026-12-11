@@ -413,10 +413,11 @@
       var dx = fx * -mv.y + rx * mv.x, dz = fz * -mv.y + rz * mv.x, l = Math.sqrt(dx * dx + dz * dz);
       // زي فورت نايت: ماسك سلاح نار = الشخصية باصة مكان الكاميرا
       var gunUp = GW && GW.gun;
-      if (P.aiming || G.settings.fp) P.yaw = camYaw; else if (gunUp) P.yaw = G.angLerp(P.yaw, camYaw, Math.min(1, dt * 16));
+      // الشخصية جسمها باصص مكان ما الكاميرا باصة على طول (زي فورت نايت)
+      if (P.aiming || G.settings.fp) P.yaw = camYaw; else if (!P.sit && !P.dead()) P.yaw = G.angLerp(P.yaw, camYaw, Math.min(1, dt * (gunUp ? 16 : 10)));
       if (l > 0.15) {
         var sp = (P.aiming ? 2.2 : I.run ? 6.5 : 3.3) * Math.min(1, l);
-        if (!P.aiming && !G.settings.fp && !gunUp) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
+        if (false) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
         P.move(dx / l * sp * dt, dz / l * sp * dt); P.speed = sp;
       } else P.speed = 0;
       // الرشاش: دوس واسند يضرب على طول
@@ -508,7 +509,7 @@
   var FX = { stop: 0, shake: 0, kick: 0 };
   G.fx = { hitStop: function (t) { FX.stop = Math.max(FX.stop, t); }, shake: function (a) { FX.shake = Math.max(FX.shake, a); }, recoil: function (a) { FX.kick += a; } };
   game.camYaw = function () { return camYaw; };
-  var camAim = false, snapT = 0, snapTo = null, vm = null, vmType = '', vmKick = 0;
+  var dragT = 0, recAcc = 0, camAim = false, snapT = 0, snapTo = null, vm = null, vmType = '', vmKick = 0;
   game.vmKick = function (a) { vmKick = Math.min(0.12, vmKick + a); };
   // السلاح اللي قدام عينك في منظور الفيرست بيرسون
   function viewModel(on, aim, dt) {
@@ -561,18 +562,21 @@
   function updateCamera(dt) {
     if (G.debugCam) { var dc = G.debugCam, pr = G.player.root.position; camera.position.set(pr.x + dc[0], dc[1], pr.z + dc[2]); camera.lookAt(pr.x, dc[3], pr.z); return; }
     var P = G.player, v = G.veh.cur, p = P.root.position, aim = P.aiming && !v, fp = G.settings.fp && !v;
-    var s = (G.settings.sens || 1) * (aim ? (game.aimTarget ? 0.42 : 0.6) : 1);
+    var s = (G.settings.sens || 1) * (aim ? (game.aimTarget ? 0.55 : 0.7) : 1);
     // تقدر تبص لفوق للسما ولتحت
+    if (I.camDY) recAcc *= 0.5;
+    var dragging = !!(I.camDX || I.camDY); if (dragging) dragT = 0.25; else dragT -= dt;
     if (I.camDX || I.camDY) { camYaw -= I.camDX * 0.006 * s; camPitch = G.clamp(camPitch + I.camDY * 0.004 * s, -1.2, 1.25); camDragT = 1.5; }
     I.camDX = I.camDY = 0;
     camDragT -= dt;
     if (v && camDragT <= 0 && Math.abs(v.speed) > 1) { camYaw = G.angLerp(camYaw, v.yaw, Math.min(1, dt * 3)); camPitch = G.lerp(camPitch, 0.3, Math.min(1, dt * 2)); }
-    if (FX.kick > 0.0005) { camPitch = G.clamp(camPitch - FX.kick * 0.6, -1.2, 1.25); FX.kick *= Math.exp(-dt * 18); }
+    if (FX.kick > 0.0005) { var kd = FX.kick * Math.min(1, dt * 18); camPitch = G.clamp(camPitch - kd, -1.2, 1.25); recAcc += kd; FX.kick -= kd; }
+    else if (recAcc > 0.0005) { var rr = recAcc * Math.min(1, dt * 5); camPitch += rr * 0.85; recAcc -= rr; } // النيشان بيرجع مكانه بعد الرجّة
     // أول ما تنشّن: الكاميرا تتعدل على أقرب حد قدامك (مساعدة خفيفة)
     if (aim && !camAim) { camAim = true; snapT = 0.28; snapTo = aimAssist(); }
     if (!aim) camAim = false;
     // مساعدة التنشين (٤٠٪): وإنت منشّن، النيشان بينجذب شوية ناحية صدر أقرب حد جنبه
-    if (aim && snapT <= 0) { var as = assistDir(); if (as) { var pull = Math.min(1, dt * 6) * 0.4; camYaw = G.angLerp(camYaw, as.yaw, pull); camPitch = G.lerp(camPitch, as.pitch, pull); } }
+    if (aim && snapT <= 0) { var as = assistDir(); if (as) { var pull = Math.min(0.25, dt * 6) * 0.4 * (dragT > 0 ? 0.3 : 1); camYaw = G.angLerp(camYaw, as.yaw, pull); camPitch = G.lerp(camPitch, as.pitch, pull); } }
     if (snapT > 0) { snapT -= dt; var kk = Math.min(1, dt * 14); if (snapTo) { camYaw = G.angLerp(camYaw, snapTo.yaw, kk); camPitch = G.lerp(camPitch, snapTo.pitch, kk); } else if (camPitch > 0.12) camPitch = G.lerp(camPitch, 0.08, kk); }
     var cp = Math.cos(camPitch);
     camF.set(Math.sin(camYaw) * cp, -Math.sin(camPitch), Math.cos(camYaw) * cp);
