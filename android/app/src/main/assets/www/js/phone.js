@@ -42,10 +42,12 @@
   function screen(title, body, back) {
     var wasPhone = $('modalP').classList.contains('phone');
     G.ui.modal('<div class="ph-bar"><span>' + clock() + '</span><span class="ph-isl"></span><span class="ph-sig"><i></i><i></i><i></i><b></b></span></div>' +
-      '<div class="ph-top"><button class="ph-back" data-a="' + (back ? 'home' : 'close') + '">رجوع</button><b>' + E(title) + '</b></div>' +
+      '<div class="ph-top"><button class="ph-back" data-a="' + (back ? 'home' : 'close') + '" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button><b>' + E(title) + '</b></div>' +
       '<div class="ph-body' + (back ? '' : ' home') + '">' + body + '</div><button class="ph-home" data-a="close" aria-label="اقفل"></button>', Ph.acts);
     $('modalP').classList.add('phone'); $('modalP').classList.toggle('app', !!back);
-    if (wasPhone) { var b = $('modalP').querySelector('.ph-body'); b.classList.add('slide'); }
+    var b = $('modalP').querySelector('.ph-body'), K = G.ui.keepScroll;
+    if (K && K.t === title) b.scrollTop = K.y; // نفس التطبيق: خليك مكانك
+    else if (wasPhone) b.classList.add('slide');
   }
   function clock() { var h = Math.floor(G.S.time), m = Math.floor((G.S.time - h) * 60); return G.num(h) + ':' + (m < 10 ? '٠' : '') + G.num(m); }
   function apps() {

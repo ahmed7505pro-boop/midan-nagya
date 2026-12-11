@@ -181,6 +181,15 @@ G.setupInput = function () {
     b.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); I[key] = true; G.audio.init(); }, { passive: false });
     b.addEventListener('mousedown', function () { I[key] = true; });
   }
+  // لما يكون صباع على الجويستيك، الأزرار العادية (القوايم والموبايل والأسلحة) لازم تشتغل برضه
+  document.addEventListener('touchstart', function (e) {
+    if (e.touches.length < 2) return;
+    var t = e.changedTouches[0], el = t && document.elementFromPoint(t.clientX, t.clientY), b = el && el.closest('button, #mini');
+    if (!b || b.disabled || b.closest('#acts') || b.id === 'joy') return;
+    e.preventDefault(); G.audio.init();
+    if (b.id === 'mini') { b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 900 + t.identifier, clientX: t.clientX, clientY: t.clientY, bubbles: true })); b.dispatchEvent(new PointerEvent('pointerup', { pointerId: 900 + t.identifier, clientX: t.clientX, clientY: t.clientY, bubbles: true })); }
+    else b.click();
+  }, { capture: true, passive: false });
   hold('bAtk', 'atk'); hold('bInt', 'int'); hold('bHorn', 'horn'); hold('bJump', 'jump'); hold('bAim', 'aimT');
   var run = G.$('bRun');
   function tRun(e) { if (e) { e.preventDefault(); e.stopPropagation(); } I.run = !I.run; run.classList.toggle('on', I.run); }

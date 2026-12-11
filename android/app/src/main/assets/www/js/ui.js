@@ -152,9 +152,12 @@
   U.modal = function (html, handlers) {
     acts = handlers || {}; var m = $('modal'), p = $('modalP'), fresh = m.classList.contains('hide') || m.classList.contains('closing');
     clearTimeout(closeT); m.classList.remove('closing');
+    // لو بنعيد رسم نفس القايمة (زي لما تشتري) خليك في نفس المكان من غير ما ترجع لفوق
+    var keep = !fresh && U.open, st1 = p.scrollTop, pb = p.querySelector('.ph-body'), st2 = pb ? pb.scrollTop : 0, ttl = p.querySelector('.ph-top b'), t0 = ttl ? ttl.textContent : null;
     p.classList.remove('phone', 'app'); p.innerHTML = html; m.classList.remove('hide');
-    // زرار رجوع واضح فوق في كل قايمة (الموبايل ليه زراره)
-    if (html.indexOf('ph-bar') < 0) p.insertAdjacentHTML('afterbegin', '<button class="pnl-back alt" data-a="__back">رجوع</button>');
+    // سهم رجوع فوق في كل قايمة (الموبايل ليه سهمه)
+    if (html.indexOf('ph-bar') < 0) p.insertAdjacentHTML('afterbegin', '<button class="pnl-back alt" data-a="__back" aria-label="رجوع"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>');
+    if (keep) { p.scrollTop = st1; U.keepScroll = { y: st2, t: t0 }; } else U.keepScroll = null;
     if (fresh && !U.open) { p.classList.remove('opening'); void p.offsetWidth; p.classList.add('opening'); clearTimeout(openT); openT = setTimeout(function () { p.classList.remove('opening'); }, 600); }
     U.open = true;
   };
@@ -163,6 +166,11 @@
     clearTimeout(closeT); closeT = setTimeout(function () { m.classList.add('hide'); m.classList.remove('closing'); }, 170);
     if (U.onClose) { var f = U.onClose; U.onClose = null; f(); }
   };
+  // دوسة في أي حتة برّه القايمة = رجوع
+  $('modal').addEventListener('click', function (e) {
+    if (e.target !== $('modal') || !U.open) return;
+    G.audio.click(); if (acts.done) return acts.done(); U.close();
+  });
   $('modalP').addEventListener('click', function (e) {
     var b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     var a = b.getAttribute('data-a'), arg = b.getAttribute('data-i');
