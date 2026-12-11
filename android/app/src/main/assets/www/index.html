@@ -68,12 +68,18 @@ input[type=range]{width:160px}
 #quick{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;direction:rtl}
 #quick button{width:62px;height:62px;border-radius:50%;padding:0;font-size:13px;line-height:1.15;background:rgba(30,30,30,.72);color:#fff;border:2px solid rgba(255,255,255,.35);box-shadow:none}
 #quick button.on{background:rgba(255,204,41,.95);color:#222;border-color:#fff}
-#cross{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none}
-#cross:before,#cross:after{content:'';position:absolute;background:#fff;box-shadow:0 0 3px #000}
-#cross:before{left:16px;top:0;width:2px;height:34px}#cross:after{top:16px;left:0;height:2px;width:34px}
-#cross.hit:before,#cross.hit:after{background:#ff3b30}
-#cross i{position:absolute;left:13px;top:13px;width:8px;height:8px;border:2px solid #fff;border-radius:50%}
-#cross.hit i{border-color:#ff3b30}
+#cross{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;--g:6px}
+#cross b{position:absolute;background:#fff;box-shadow:0 0 2px rgba(0,0,0,.8);transition:transform .06s linear}
+#cross .ct,#cross .cb{left:-1px;width:2px;height:8px}#cross .cl,#cross .cr{top:-1px;height:2px;width:8px}
+#cross .ct{top:calc(-8px - var(--g))}#cross .cb{top:var(--g)}#cross .cl{left:calc(-8px - var(--g))}#cross .cr{left:var(--g)}
+#cross i{position:absolute;left:-1.5px;top:-1.5px;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000}
+#cross.hit b,#cross.hit i{background:#ff5a4f}
+#hmk{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none;opacity:0}
+#hmk s{position:absolute;left:-1px;top:-14px;width:2px;height:7px;background:#fff;box-shadow:0 0 2px #000;transform-origin:1px 14px}
+#hmk s:nth-child(1){transform:rotate(45deg)}#hmk s:nth-child(2){transform:rotate(135deg)}#hmk s:nth-child(3){transform:rotate(225deg)}#hmk s:nth-child(4){transform:rotate(315deg)}
+#hmk.on{animation:hmk .22s ease-out}#hmk.head s,#hmk.kill s{background:#ff3b30}#hmk.kill{animation:hmkk .38s ease-out}
+@keyframes hmk{0%{opacity:1;transform:scale(.7)}35%{opacity:1;transform:scale(1.1)}100%{opacity:0;transform:scale(1)}}
+@keyframes hmkk{0%{opacity:1;transform:scale(.8)}30%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(1.35)}}
 #acts #bAtk{background:rgba(200,68,46,.92);color:#fff;box-shadow:0 4px 0 #7a2416}
 #acts #bRun.on{background:#9be37a}
 #bInt.dim{opacity:.35}
@@ -256,7 +262,7 @@ html.en .pnl-back+h2{direction:ltr}
 .panel>button.close[data-a=close],.panel>button.close[data-a=done],.panel .close[data-a=close]{display:none}
 
 html.en .pnl-back svg,html.en .ph-back svg{transform:scaleX(-1)}
-#cross.hm{transform:rotate(45deg) scale(1.25);filter:drop-shadow(0 0 4px #ff3b30)}#cross.hm:before,#cross.hm:after{background:#ff3b30!important}
+
 html.en #big,html.en .title,html.en #load b,html.en #dlgName{font-family:Alexandria,Readex;font-weight:800}
 html.en .panel{text-align:left}
 html.en #obj{border-right:1px solid #ffffff14}
@@ -290,7 +296,7 @@ html.en #obj{border-right:1px solid #ffffff14}
   <div id="obj" class="hide"><span id="objT"></span> <span id="timer"></span></div>
   <div id="players"></div>
   <div id="toast"></div>
-  <div id="cross" class="hide"><i></i></div>
+  <div id="cross" class="hide"><b class="ct"></b><b class="cb"></b><b class="cl"></b><b class="cr"></b><i></i></div><div id="hmk"><s></s><s></s><s></s><s></s></div>
   <div id="joy"></div>
   <div id="knob"><i></i></div>
   <div id="quick"></div>
@@ -336,6 +342,7 @@ html.en #obj{border-right:1px solid #ffffff14}
 <script src="js/ui.js"></script>
 <script src="js/phone.js"></script>
 <script src="js/fight.js"></script>
+<script src="js/bank.js"></script>
 <script src="js/youth.js"></script>
 <script src="js/net.js"></script>
 <script src="js/main.js"></script>

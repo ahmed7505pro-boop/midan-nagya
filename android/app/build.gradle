@@ -10,8 +10,8 @@ android {
         applicationId 'com.midan.nagya'
         minSdk 24
         targetSdk 34
-        versionCode 31
-        versionName '7.5'
+        versionCode 32
+        versionName '7.6'
     }
 
     // مفتاح توقيع ثابت: عشان التحديثات تتسطب فوق النسخة القديمة من غير ما تمسحها

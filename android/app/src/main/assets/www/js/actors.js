@@ -225,7 +225,8 @@
     });
     p.push(P(SPHs, '#8a4b3c', 0, 1.687, 0.104, 0.042, 0.011, 0.014, 0, 0, 0, 2));
     if (o.mustache) p.push(P(new THREE.BoxGeometry(1, 1, 1), hr, 0, 1.708, 0.112, 0.078, 0.017, 0.02, 0, 0, 0, 2));
-    if (o.beard === 'thin') { L(p, o.beardC || '#3a3a3a', 2, [[1.632, 0.05, 0.056, 0.05], [1.65, 0.076, 0.086, 0.03], [1.69, 0.091, 0.101, 0.016]]); }
+    if (o.beard === 'long') { L(p, o.beardC || '#3a3a3a', 2, [[1.5, 0.02, 0.025, 0.07], [1.54, 0.055, 0.05, 0.065], [1.6, 0.08, 0.075, 0.05], [1.66, 0.094, 0.1, 0.03], [1.72, 0.097, 0.104, 0.014]], 0, 8); }
+    else if (o.beard === 'thin') { L(p, o.beardC || '#3a3a3a', 2, [[1.632, 0.05, 0.056, 0.05], [1.65, 0.076, 0.086, 0.03], [1.69, 0.091, 0.101, 0.016]]); }
     else if (o.beard === 'light') L(p, o.beardC || '#3a3a3a', 2, [[1.61, 0.04, 0.045, 0.045], [1.645, 0.07, 0.08, 0.03], [1.69, 0.088, 0.1, 0.016]]);
     else if (o.beard) L(p, o.beardC || '#3a3a3a', 2, [[1.6, 0.047, 0.051, 0.042], [1.645, 0.074, 0.084, 0.028], [1.72, 0.09, 0.1, 0.012]]);
     if (o.cap) { L(p, o.cap, 2, [[1.83, 0.096, 0.108, -0.006], [1.89, 0.088, 0.1, -0.008], [1.94, 0.05, 0.06, -0.01]]); p.push(P(new THREE.BoxGeometry(1, 1, 1), o.cap, 0, 1.845, 0.15, 0.16, 0.018, 0.12, 0.1, 0, 0, 2)); }
@@ -249,7 +250,7 @@
     var mesh = new THREE.SkinnedMesh(geoFor(o), G.charMat);
     mesh.add(hips); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones));
     mesh.castShadow = true; mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 1.8);
-    var root = new THREE.Group(), body = new THREE.Group(); body.add(mesh); root.add(body);
+    var root = new THREE.Group(), body = new THREE.Group(); body.add(mesh); root.add(body); if (o.scale) body.scale.setScalar(o.scale);
     root.userData = { b: { hips: hips, chest: chest, head: head, shL: shL, elL: elL, shR: shR, elR: elR, hand: hand, thL: thL, knL: knL, thR: thR, knR: knR }, body: body, mesh: mesh, hand: hand, weapon: null, wType: 'fist', phase: Math.random() * 6, t: Math.random() * 9 };
     return root;
   };
@@ -456,7 +457,24 @@
       if (!A.clearLine(p.x, p.z, q.x, q.z)) return;
       var score = d * (2 - c); if (score < bd) { bd = score; best = t; }
     });
-    if (this.aiming) best = G.game.aimTarget || null;
+    // تنشين حقيقي: الطلقة رايحة مكان علامة النيشان (مع رعشة بسيطة)، والراس ضربتها أقوى
+    if (self.kind === 'player' && this.aiming && G.game.aimShot) {
+      var R = G.game.aimShot(W), bt = R.t;
+      self.yaw = Math.atan2(R.x - p.x, R.z - p.z);
+      var afx = Math.sin(self.yaw), afz = Math.cos(self.yaw), mx = p.x + afx * 0.6 - afz * 0.2, mz = p.z + afz * 0.6 + afx * 0.2;
+      G.audio.bang(W.dmg > 50); A.flash(mx, 1.42, mz);
+      A.tracer(mx, mz, R.x, R.z, 1.45, R.y);
+      if (!bt) A.spark(R.x, Math.max(0.05, R.y), R.z);
+      else {
+        var ad = G.dist2(p.x, p.z, R.x, R.z), afall = W.dmg > 50 ? G.clamp(1.3 - ad / W.range, 0.35, 1) : 1, agd = W.dmg * afall * self.dmgMul * (R.head ? 1.8 : 1);
+        A.spark(R.x, R.y, R.z); bt.takeHit(agd, afx, afz, self);
+        A.dmgNum(R.x, R.y + 0.5, R.z, agd, R.head);
+        G.ui.hitMark && G.ui.hitMark(bt.dead() ? 'kill' : R.head ? 'head' : 'body');
+      }
+      G.fx.shake(W.dmg > 50 ? 0.12 : 0.04); G.fx.recoil(W.dmg > 50 ? 0.07 : W.auto ? 0.018 : 0.03); G.game.vmKick && G.game.vmKick(W.dmg > 50 ? 0.09 : 0.04);
+      if (G.net) G.net.tryHit(p, afx, afz, W); G.game.crime(1, 'ضرب نار في الشارع!', 0.25);
+      return true;
+    }
     if (best) self.yaw = Math.atan2(best.root.position.x - p.x, best.root.position.z - p.z);
     // الرشاش وإنت ماشي أو من غير تنشين بيتفرّق شوية
     if (self.kind === 'player' && W.auto && (!this.aiming || this.speed > 0.5) && best && Math.random() < 0.3) best = null, self.yaw += G.rand(-0.06, 0.06);
@@ -465,7 +483,7 @@
     var ex = best ? best.root.position.x : p.x + fx * W.range, ez = best ? best.root.position.z : p.z + fz * W.range;
     if (!best) { var steps = Math.ceil(W.range / 0.8); for (var si = 1; si <= steps; si++) { var tx = p.x + fx * si * 0.8, tz = p.z + fz * si * 0.8; if (G.world.inside(tx, tz)) { ex = tx; ez = tz; A.spark(tx, 1.3, tz); break; } } }
     A.tracer(hx, hz, ex, ez);
-    if (best) { var dd = G.dist2(p.x, p.z, ex, ez), fall = W.dmg > 50 ? G.clamp(1.3 - dd / W.range, 0.35, 1) : 1, gd = W.dmg * fall * self.dmgMul; best.takeHit(gd, fx, fz, self); if (self.kind === 'player') { A.dmgNum(ex, 2.1, ez, gd, gd > 50); G.ui.hitMark && G.ui.hitMark(); } }
+    if (best) { var dd = G.dist2(p.x, p.z, ex, ez), fall = W.dmg > 50 ? G.clamp(1.3 - dd / W.range, 0.35, 1) : 1, gd = W.dmg * fall * self.dmgMul; best.takeHit(gd, fx, fz, self); if (self.kind === 'player') { A.dmgNum(ex, 2.1, ez, gd, gd > 50); G.ui.hitMark && G.ui.hitMark(best.dead() ? 'kill' : 'body'); } }
     A.flash(hx, 1.42, hz);
     if (self.kind === 'player') G.fx.shake(W.dmg > 50 ? 0.16 : 0.07), G.fx.recoil(W.dmg > 50 ? 0.06 : 0.025);
     if (this.kind === 'player') { if (G.net) G.net.tryHit(p, fx, fz, W); G.game.crime(1, 'ضرب نار في الشارع!', 0.25); }
@@ -477,8 +495,8 @@
     return true;
   };
   var tracers = [];
-  A.tracer = function (x0, z0, x1, z1) {
-    var g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x0, 1.45, z0), new THREE.Vector3(x1, 1.3, z1)]);
+  A.tracer = function (x0, z0, x1, z1, y0, y1) {
+    var g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x0, y0 == null ? 1.45 : y0, z0), new THREE.Vector3(x1, y1 == null ? 1.3 : y1, z1)]);
     var l = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffe08a, transparent: true })); G.scene.add(l); tracers.push({ l: l, t: 0 });
   };
   A.updateTracers = function (dt) { for (var i = tracers.length - 1; i >= 0; i--) { var t = tracers[i]; t.t += dt; t.l.material.opacity = 1 - t.t / 0.12; if (t.t > 0.12) { G.scene.remove(t.l); t.l.geometry.dispose(); tracers.splice(i, 1); } } };
@@ -722,6 +740,16 @@
           a.chase = false;
           var hx = a.patrol.x - p.x, hz = a.patrol.z - p.z, hd = Math.sqrt(hx * hx + hz * hz);
           if (hd > 2) { a.yaw = G.angLerp(a.yaw, Math.atan2(hx, hz), dt * 4); a.speed = 1.5; } else if (dp < 4) a.face(pp.x, pp.z, dt * 4);
+        }
+      } else if (a.kind === 'gang' && a.bank) {
+        // حراسة البنك: ثابتين مكانهم لحد ما الإنذار يضرب، وبعدها ضرب نار من بعيد
+        if (a.aggro && !P.dead() && dp < 45) {
+          var bsee = A.clearLine(p.x, p.z, pp.x, pp.z), bW = G.WEAP[a.weapon] || G.WEAP.pistol, brg = Math.min(bW.range - 2, 14);
+          a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 7);
+          if (dp > brg || !bsee) a.speed = 3.6; else if (Math.random() < dt * (bW.dmg > 50 ? 0.5 : 0.9)) a.attack();
+        } else if (a.post) {
+          var bx = a.post.x - p.x, bz = a.post.z - p.z, bd3 = Math.sqrt(bx * bx + bz * bz);
+          if (bd3 > 0.6) { a.yaw = G.angLerp(a.yaw, Math.atan2(bx, bz), dt * 5); a.speed = 2; } else if (dp < 8) a.face(pp.x, pp.z, dt * 3);
         }
       } else if (a.kind === 'gang' && a.arena) {
         // جولة في القفص: يضرب أقرب واحد مننا (إنت أو عصابتك أو حراستك)

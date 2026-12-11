@@ -12,6 +12,9 @@ G.num = function (n) { return Math.round(n).toLocaleString('ar-EG'); };
 // رفاعي الدسوقي: فلوس مالهاش آخر
 G.RIFAI_M = 1e12;
 G.isRifai = function () { return G.S && G.S.career === 'rifai'; };
+G.isHatem = function () { return G.S && G.S.career === 'hatem'; };
+// الشخصيات اللي الحكومة متقدرش تمسكها
+G.noArrest = function () { return G.isRifai() || G.isHatem(); };
 G.moneyTxt = function () { return G.isRifai() ? '∞' : G.num(G.S.money) + ' ج'; };
 G.$ = function (id) { return document.getElementById(id); };
 G.esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
@@ -24,7 +27,7 @@ G.store = {
 };
 
 // ---------- الإعدادات ----------
-G.settings = Object.assign({ quality: 'auto', sound: true, vol: 0.7, sens: 1, name: '' }, G.store.get('midan_settings') || {});
+G.settings = Object.assign({ quality: 'auto', fp: false, sound: true, vol: 0.7, sens: 1, name: '' }, G.store.get('midan_settings') || {});
 G.saveSettings = function () { G.store.set('midan_settings', G.settings); };
 G.detectQuality = function () {
   var cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;

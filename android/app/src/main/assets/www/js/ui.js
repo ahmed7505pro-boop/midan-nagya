@@ -14,7 +14,8 @@
   // إشعار صغير جنب الموبايل (مش في نص الشاشة)
   $('ammo').addEventListener('click', function () { if (G.player) G.actors.reload(G.player); });
   var hmT = null;
-  U.hitMark = function () { var c = $('cross'); c.classList.remove('hm'); void c.offsetWidth; c.classList.add('hm'); clearTimeout(hmT); hmT = setTimeout(function () { c.classList.remove('hm'); }, 160); };
+  // علامة الإصابة: ٤ شرط مايلة حوالين النيشان.. أبيض للجسم، أحمر للراس، وأكبر لو وقع
+  U.hitMark = function (k) { var c = $('hmk'); if (!c) return; c.className = ''; void c.offsetWidth; c.className = 'on ' + (k || 'body'); clearTimeout(hmT); hmT = setTimeout(function () { c.className = ''; }, k === 'kill' ? 380 : 220); if (k === 'head' || k === 'kill') G.audio.click(); };
   var notifT = null;
   U.notif = function (from, text) {
     var el = $('notif'); $('notifF').textContent = from; $('notifT').textContent = text.length > 70 ? text.slice(0, 68) + '…' : text;
@@ -193,13 +194,13 @@
     if (sh.police) return U.police();
     var h = '<h2>' + E(sh.title) + '</h2><p>معاك ' + G.num(G.S.money) + ' ج — الصحة ' + G.num(G.player.hp) + '٪</p>';
     sh.items.forEach(function (it, i) {
-      h += '<div class="row"><div class="info">' + E(it.n) + '<small>+' + G.num(it.hp) + ' صحة</small></div><button data-a="buy" data-i="' + i + '"' + (G.S.money < it.p ? ' disabled' : '') + '>' + G.num(it.p) + ' ج</button></div>';
+      var fr = G.isHatem(); h += '<div class="row"><div class="info">' + E(it.n) + '<small>+' + G.num(it.hp) + ' صحة</small></div><button data-a="buy" data-i="' + i + '"' + (!fr && G.S.money < it.p ? ' disabled' : '') + '>' + (fr ? 'ببلاش' : G.num(it.p) + ' ج') + '</button></div>';
     });
     U.modal(h + CLOSE, {
       buy: function (i) {
-        var it = sh.items[+i]; if (G.S.money < it.p) return;
-        G.S.money -= it.p; G.player.hp = Math.min(100, G.player.hp + it.hp); G.audio.coin();
-        U.toast('بالهنا والشفا — ' + it.n); U.shop(key);
+        var it = sh.items[+i], fr = G.isHatem(); if (!fr && G.S.money < it.p) return;
+        if (!fr) G.S.money -= it.p; G.player.hp = Math.min(G.player.maxHp || 100, G.player.hp + it.hp); G.audio.coin();
+        U.toast(fr ? 'على حساب القهوة يا معلم حاتم — ' + it.n : 'بالهنا والشفا — ' + it.n); U.shop(key);
       }
     });
   };
@@ -255,7 +256,9 @@
         (has ? '<button class="alt" data-a="eq" data-i="' + k + '">امسكها</button>' : '<button data-a="buy" data-i="' + k + '"' + (G.S.money < W.price ? ' disabled' : '') + '>' + G.num(W.price) + ' ج</button>') + '</div>';
       if (W.gun && has) h += '<div class="row"><div class="info">طلقات ' + E(W.name) + '<small>معاك ' + G.num((G.S.ammo || {})[k] || 0) + ' — العلبة فيها ' + G.num(W.ammo) + '</small></div><button data-a="ammo" data-i="' + k + '"' + (G.S.money < W.ammoPrice ? ' disabled' : '') + '>' + G.num(W.ammoPrice) + ' ج</button></div>';
     });
+    h += '<div class="row"><div class="info">C4 متفجرات<small>بتفجّر بيها باب خزنة البنك — معاك ' + G.num(G.S.c4 || 0) + '</small></div><button data-a="c4"' + (G.S.money < G.bank.C4_PRICE ? ' disabled' : '') + '>' + G.num(G.bank.C4_PRICE) + ' ج</button></div>';
     U.modal(h + CLOSE, {
+      c4: function () { if (G.S.money < G.bank.C4_PRICE) return; G.S.money -= G.bank.C4_PRICE; G.S.c4 = (G.S.c4 || 0) + 1; G.audio.coin(); U.toast('خدت C4.. حطه على باب الخزنة'); U.secret(title); },
       buy: function (k) { var W = G.WEAP[k]; if (G.S.money < W.price) return; G.S.money -= W.price; G.S.weapons.push(k); if (G.S.quick && G.S.quick.length < 3) G.S.quick.push(k); if (W.gun) { G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; } G.game.equip(k); G.audio.coin(); U.toast('خدت ' + W.name + ' وبقت في إيدك'); U.secret(title); },
       ammo: function (k) { var W = G.WEAP[k]; if (G.S.money < W.ammoPrice) return; G.S.money -= W.ammoPrice; G.S.ammo = G.S.ammo || {}; G.S.ammo[k] = (G.S.ammo[k] || 0) + W.ammo; G.audio.coin(); U.secret(title); },
       haggle: function () {
@@ -351,6 +354,7 @@
       '<div class="row"><div class="info">اللغة<small>Language</small></div>' + seg('lang', [['ar', 'العربية'], ['en', 'English']]) + '</div>' +
       '<div class="row"><div class="info">الصوت</div>' + seg('sound', [['true', 'شغال'], ['false', 'مقفول']]) + '</div>' +
       '<div class="row"><div class="info">علو الصوت</div><input type="range" id="sVol" min="0" max="1" step="0.1" value="' + s.vol + '"></div>' +
+      '<div class="row"><div class="info">الكاميرا<small>من ورا الشخصية، أو من عينها (First Person)</small></div>' + seg('fp', [['false', 'من ورا'], ['true', 'من عينك']]) + '</div>' +
       '<div class="row"><div class="info">حساسية الكاميرا</div><input type="range" id="sSens" min="0.4" max="2" step="0.1" value="' + s.sens + '"></div>' +
       '<div class="row"><div class="info">اسمك في اللعب الجماعي</div><input type="text" id="sName" maxlength="14" value="' + E(s.name) + '"></div>' +
       '<div class="row"><div class="info">مسح التقدم<small>هيبدأ من الأول</small></div><button class="red" data-a="wipe">امسح</button></div>' +
@@ -359,6 +363,7 @@
     U.modal(h, {
       quality: function (v) { s.quality = v; G.saveSettings(); G.game.applyQuality(); U.settings(back); },
       lang: function (v) { if ((s.lang || 'ar') === v) return; s.lang = v; G.saveSettings(); if (G.game.mode === 'play' && G.save) G.save(true); location.reload(); },
+      fp: function (v) { s.fp = v === 'true'; G.saveSettings(); U.settings(back); },
       sound: function (v) { s.sound = v === 'true'; G.saveSettings(); G.audio.setVol(); U.settings(back); },
       wipe: function (v, b) { if (b.textContent !== 'متأكد؟') { b.textContent = 'متأكد؟'; return; } G.store.del('midan_save_v2'); U.toast('اتمسح التقدم'); U.close(); G.game.toMenu(); },
       done: function () { readInputs(); U.close(); if (back) back(); }
@@ -420,10 +425,11 @@
     groom: { n: 'عريس جنة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. الشرطة متقدرش تأذيك، وعندك تطبيق «بلّغ» تبلّغ بيه الشرطة على أي حد يضربك. وتقدر تسرق البيوت وتعمل عصابة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. وتقدر تسرق البيوت وتثبّت الناس في الشارع.', c: '#2f8f5e' },
     dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٤ بودي جارد وتطوّرهم، وتمسك أي سلاح، وتسرق بيوت وتفاصل عم شوقي في المسروقات', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٤ بودي جارد وتطوّرهم. وتقدر تسرق بيوت، ولو معاك بضاعة تفاصل عم شوقي في المسروقات. عيبها: مش هتقدر تشيل غير مطوة ومسدس.', c: '#7a2d5a' },
     rifai: { n: 'رفاعي الدسوقي', hidden: true, d: 'كبير المنطقة. معاك كل الأسلحة، وفلوسك مالهاش آخر، وكل تطبيقات الديلر والسرسجي على موبايلك (من غير بودي جارد). أي حد يمد إيده عليك أو تضربه، الشارع كله يقلب عليه. ومحدش في فيكتوريا يقدر يتحداك. ولو حد قتلك، الحكومة كلها تفضل وراه لحد ما يقع.', c: '#d4af37' },
+    hatem: { n: 'حاتم خريطة', hidden: true, d: 'صاحب القهوة وأضخم واحد في المنطقة. صحته ٢٠٠، ومطوته معاه على طول، وضربته بضعف أي حد. أي حاجة من أي قهوة ببلاش، والحكومة متقدرش تمسكه.', c: '#c98a3a' },
     sarsagy: { n: 'سرسجي', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. صحتك أعلى من الكل (٢٢٥ بدل ١٠٠). ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه.', c: '#c8442e' }
   };
   function codes() { try { return JSON.parse(localStorage.getItem('mn_codes') || '[]'); } catch (e) { return []; } }
-  var CODES = { '9419': 'rifai' };
+  var CODES = { '9419': 'rifai', '9494': 'hatem' };
   U.career = function (done) {
     var got = codes();
     var h = '<h2>اختار مهنتك</h2><p>المهنة بتحدد شغلك والتطبيقات اللي على موبايلك. مش هتقدر تغيّرها غير بلعبة جديدة.</p>';
