@@ -36,6 +36,7 @@
     houses: '<path d="M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z"/>',
     gang: '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M2 19c0-3 3-5 6-5s6 2 6 5zM10 19c0-3 3-5 6-5s6 2 6 5z"/>',
     report: '<path d="M12 2l2 4 4.5.5-3.3 3 1 4.5L12 11.8 7.8 14l1-4.5L5.5 6.5 10 6z"/><path d="M6 16h12v5H6z"/>',
+    bank: '<path d="M12 2l10 5v2H2V7zM4 10h3v8H4zm6.5 0h3v8h-3zM17 10h3v8h-3zM2 19h20v3H2z"/>',
     estate: '<path d="M4 21V7l8-4v18zm10 0V10h6v11zM6 9h2v2H6zm0 4h2v2H6zm4-4h0zm-4 0"/><path d="M8 9h2v2H8zm0 4h2v2H8z" fill="#0004"/>'
   };
   function icon(k) { return '<svg viewBox="0 0 24 24" fill="#fff">' + (IC[k] || '') + '</svg>'; }
@@ -57,6 +58,7 @@
     a.push(['houses', 'بيوت فاضية', '#e0503a', 'بيوت']);
     a.push(['gang', 'العصابة', '#c26a1c', 'عصابة']);
     a.push(['estate', 'عقارات', '#1f9aa8', 'عقار']);
+    a.push(['bank', 'البنك', '#0f5132', 'بنك']);
     return a;
   }
   Ph.open = function () {
@@ -134,6 +136,17 @@
       if (e.a) G.actors.reportNPC(e.a); else if (e.id) G.net.report(e.id);
       G.audio.ok(); G.ui.toast('بلّغت عن ' + e.n + '.. الشرطة في الطريق'); reportScreen();
     },
+    // ---------- البنك: تحويل فلوس لأي حد معاك في السيرفر ----------
+    bank: function () { bankScreen(); },
+    payTo: function (id) { bankTo = id; bankScreen(); },
+    sendPay: function () {
+      var inp = document.getElementById('bankAmt'), v = Math.floor(+(inp && inp.value.replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); })) || 0);
+      if (!bankTo || !(v > 0)) { G.ui.toast('اكتب المبلغ'); return; }
+      if (v > G.S.money) { G.ui.toast('معاكش المبلغ ده'); return; }
+      var pl = G.net.players().filter(function (p) { return p.id === bankTo; })[0];
+      if (!pl || !G.net.pay(bankTo, v)) { G.ui.toast('اللاعب ده مش في السيرفر دلوقتي'); return; }
+      G.S.money -= v; G.audio.coin(); G.ui.toast('حوّلت ' + G.num(v) + ' ج لـ' + pl.n); G.save(true); bankTo = null; bankScreen();
+    },
     // ---------- العقارات ----------
     estate: function () { estateScreen(); },
     buyEst: function (k) {
@@ -142,6 +155,17 @@
       G.ui.toast('اشتريت ' + e.n + '! هيجيلك ' + G.num(e.inc) + ' ج كل يوم'); G.save(true); estateScreen();
     }
   };
+  var bankTo = null;
+  function bankScreen() {
+    var on = G.net.active && G.net.active(), L = on ? G.net.players() : [], h = '<div class="row"><div class="info">رصيدك<small>' + G.num(G.S.money) + ' ج</small></div></div>';
+    if (!on) h += '<p>البنك بيحوّل للاعيبة اللي معاك في السيرفر. ادخل الأونلاين الأول.</p>';
+    else if (!L.length) h += '<p>مفيش حد معاك في السيرفر دلوقتي.</p>';
+    else if (bankTo) {
+      var pl = L.filter(function (p) { return p.id === bankTo; })[0];
+      h += '<h3>تحويل لـ' + E(pl ? pl.n : '') + '</h3><div class="row"><input id="bankAmt" type="text" inputmode="numeric" placeholder="المبلغ" style="flex:1"><button data-a="sendPay">حوّل</button></div><div class="row"><button class="alt" data-a="payTo" data-i="">رجوع للاعيبة</button></div>';
+    } else h += '<h3>اختار مين تحوّله</h3>' + L.map(function (p) { return '<div class="row"><div class="info">' + E(p.n) + '</div><button data-a="payTo" data-i="' + E(p.id) + '">حوّل</button></div>'; }).join('');
+    screen('البنك', h, true);
+  }
   var GMAX = 4, UP = [0, 6000, 15000], GUP = [0, 0, 8000, 16000, 28000, 45000];
   var GLV_D = ['', 'خشب ومطاوي وسِنَج', 'سِنَج وسواطير ومطاوي', 'سواطير وسيوف وسِنَج', 'سيوف وسواطير، وشوية مسدسات', 'نصهم مسدسات ونصهم سيوف'];
   function reportList() {

@@ -170,6 +170,24 @@
     }
     p.push({ g: g, c: '#fff', b: Z.b[0], vc: vc, vw: vw });
   }
+  // الجسم الأساسي من G.BODYMESH: ألوان لكل وش حسب المنطقة (جلد، قميص، بنطلون، جزمة، كم، حزام، دراع)
+  var bodyCache = {};
+  function baseBody(p, type, cols) {
+    var M = G.BODYMESH[type] || G.BODYMESH.normal, F = M.f, V = M.v, nf = F.length / 3;
+    var pos = new Float32Array(nf * 9), vc = new Float32Array(nf * 9), vw = [];
+    var cc = cols.map(function (c) { var t = new THREE.Color(c); return [t.r, t.g, t.b]; });
+    for (var f = 0; f < nf; f++) {
+      var col = cc[M.r[f]];
+      for (var k = 0; k < 3; k++) {
+        var vi = F[f * 3 + k], o = (f * 3 + k) * 3, w = M.w[vi];
+        pos[o] = V[vi * 3]; pos[o + 1] = V[vi * 3 + 1]; pos[o + 2] = V[vi * 3 + 2];
+        vc[o] = col[0]; vc[o + 1] = col[1]; vc[o + 2] = col[2];
+        vw.push(w[0] === w[1] ? [[w[0], 1]] : [[w[0], w[2]], [w[1], 1 - w[2]]]);
+      }
+    }
+    var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals();
+    p.push({ g: g, c: '#fff', b: 0, vc: vc, vw: vw });
+  }
   function geoFor(o) {
     var key = JSON.stringify(o);
     if (gCache[key]) return gCache[key];
@@ -177,16 +195,8 @@
     CB = BODY[o.body] || BODY.normal;
     // مفاصل: [ارتفاع المفصل، العضمة التانية، مدى المزج]
     var WAIST = [1.04, 1, 0.07], NECK = [1.555, 1, 0.05];
-    // الجسم كله قطعة واحدة: من بين الرجلين لحد أعلى الراس (بنطلون ← حزام ← قميص ← رقبة ← راس)
-    var torso = [[0.8, 0.07, 0.07, 0, pa], [0.84, 0.16, 0.105, 0, pa], [0.9, 0.195, 0.122, 0, pa], [0.97, 0.198, 0.124, 0, pa], [1.0, 0.19, 0.122, 0, '#211c18'], [1.045, 0.18, 0.12, 0, sh],
-      [1.09, 0.168, 0.112, 0, sh], [1.2, 0.182, 0.122, 0.01, sh], [1.3, 0.205, 0.134, 0.022, sh], [1.39, 0.226, 0.132, 0.016, sh], [1.46, 0.255, 0.12, 0.006, sh], [1.5, 0.272, 0.106, 0, sh], [1.535, 0.225, 0.086, 0, sh], [1.558, 0.13, 0.07, 0, sh], [1.565, 0.075, 0.066, 0, sh],
-      [1.566, 0.062, 0.06, 0.004, sk], [1.6, 0.055, 0.056, 0.008, sk], [1.625, 0.062, 0.072, 0.03, sk], [1.645, 0.076, 0.088, 0.03, sk], [1.69, 0.092, 0.107, 0.015, sk], [1.76, 0.098, 0.113, 0.004, sk], [1.83, 0.094, 0.108, -0.004, sk], [1.89, 0.07, 0.083, -0.01, sk], [1.93, 0.024, 0.033, -0.012, sk]];
-    cloft(p, torso, 9, { b: [0, 1, 2], cut: [1.045, 1.575], band: [0.07, 0.04] }, 0, function (y) {
-      if (y > 1.565) return [1, 1];
-      if (y < 1.045) return CB.hip;
-      var w = G.clamp((y - 1.18) / 0.15, 0, 1), sx = G.lerp(CB.waist[0], CB.chest[0], w), sz = G.lerp(CB.waist[1], CB.chest[1], w);
-      if (y > 1.53) { sx = Math.min(sx, 1.15); sz = Math.min(sz, 1.15); } return [sx, sz];
-    });
+    // الجسم كله ميش واحد متصل (زي الموديل المرجعي): الدراعات والرجلين والراس طالعين من نفس القطعة
+    baseBody(p, o.body || 'normal', [sk, sh, pa, sho, o.longSleeve ? sh : sh, '#211c18', o.longSleeve ? sh : sk]);
     if (o.vest) L(p, o.vest, 1, [[1.05, 0.176, 0.12], [1.2, 0.19, 0.13, 0.01], [1.3, 0.218, 0.145, 0.026], [1.4, 0.242, 0.142, 0.016]], 0, 6, [[1.05, 0, 0.06]]);
     var hs = o.hairStyle || 'short';
     if (hs === 'short' || hs === 'side') {
@@ -220,17 +230,6 @@
     if (o.hat) L(p, o.hat, 2, [[1.82, 0.098, 0.108], [1.95, 0.094, 0.102]], 0, 8);
     [1, -1].forEach(function (s, i) {
       var sb = i ? 5 : 3, eb = i ? 6 : 4, tb = i ? 10 : 8, kb = i ? 11 : 9, x = s * 0.25 * CB.ax, ac = o.longSleeve ? sh : sk;
-      // الدراع قطعة واحدة: من جوه الكتف لحد الإيد، والكوع بيتني من جوه
-      var arm = [[1.53, 0.03, 0.04, 0, sh], [1.5, 0.068, 0.076, 0, sh], [1.46, 0.074, 0.078, 0, sh], [1.38, 0.068, 0.072, 0, sh], [1.355, 0.064, 0.068, 0, ac],
-        [1.29, 0.058, 0.062, 0, ac], [1.24, 0.052, 0.056, 0, ac], [1.21, 0.05, 0.054, 0, ac], [1.18, 0.053, 0.057, 0.003, ac], [1.12, 0.056, 0.06, 0.006, ac], [1.05, 0.046, 0.049, 0, ac], [0.995, 0.038, 0.04, 0, ac],
-        [0.99, 0.036, 0.03, 0, sk], [0.94, 0.05, 0.03, 0.005, sk], [0.88, 0.045, 0.026, 0.008, sk], [0.85, 0.025, 0.018, 0.01, sk]].reverse();
-      cloft(p, arm, 6, { b: [eb, sb, 1], cut: [1.21, 1.5], band: [0.07, 0.06] }, x, function (y) { return y > 1.21 ? [CB.up, CB.up] : y > 0.99 ? [CB.fore, CB.fore] : [1, 1]; });
-      p.push(P(SPHs, sk, x + s * 0.042, 0.935, 0.028, 0.022, 0.055, 0.024, 0.3, 0, s * 0.35, eb)); // الصباع الكبير
-      // الرجل قطعة واحدة: من جوه الحوض لحد الكاحل، والركبة بتتني من جوه
-      var leg = [[0.99, 0.098, 0.108, 0, pa], [0.9, 0.108, 0.116, 0.006, pa], [0.72, 0.092, 0.1, 0.006, pa], [0.58, 0.074, 0.08, 0.008, pa], [0.53, 0.07, 0.076, 0.008, pa], [0.48, 0.071, 0.08, 0, pa], [0.42, 0.072, 0.084, -0.012, pa], [0.3, 0.06, 0.068, -0.004, pa], [0.14, 0.05, 0.054, 0, pa], [0.11, 0.047, 0.051, 0, pa]].reverse();
-      cloft(p, leg, 6, { b: [kb, tb, 0], cut: [0.53, 0.93], band: [0.08, 0.08] }, s * 0.1, function (y) { return y > 0.53 ? [CB.thigh, CB.thigh] : [CB.shin, CB.shin]; });
-      L(p, sho, kb, [[0.0, 0.062, 0.14, 0.05], [0.07, 0.058, 0.13, 0.04], [0.13, 0.048, 0.07, 0.0]], s * 0.1, 6);
-      L(p, '#e9e4da', kb, [[-0.004, 0.066, 0.146, 0.05], [0.026, 0.066, 0.146, 0.05]], s * 0.1, 6); // نعل
     });
     if (o.robe) L(p, sh, 0, [[1.04, 0.172, 0.117], [0.7, 0.23, 0.165], [0.35, 0.27, 0.195], [0.1, 0.29, 0.21]], 0, 9);
     return (gCache[key] = bake(p, true));
@@ -282,34 +281,14 @@
       else { b.shL.rotation.x = b.shR.rotation.x = -0.35; b.elL.rotation.x = b.elR.rotation.x = -0.9; b.chest.rotation.x = Math.sin(u.t * 1.7) * 0.02; }
       return;
     }
-    var sp = st.speed || 0, run = G.clamp((sp - 3.2) / 3, 0, 1);
-    if (sp > 0.25) {
-      // مشي وجري طبيعي: الحوض بيلف ويميل، الدراعين عكس الرجلين، والكوع بيتني في الجري
-      u.phase += dt * (2.3 + sp * 1.55);
-      var s = Math.sin(u.phase), c = Math.cos(u.phase), amp = Math.min(0.3 + sp * 0.075, 0.5 + run * 0.38);
-      b.thL.rotation.x = -s * amp - run * 0.12; b.thR.rotation.x = s * amp - run * 0.12;
-      b.knL.rotation.x = 0.08 + Math.max(0, c) * amp * (1.5 + run * 0.9); b.knR.rotation.x = 0.08 + Math.max(0, -c) * amp * (1.5 + run * 0.9);
-      b.shL.rotation.x = s * amp * (0.75 + run * 0.35); b.shR.rotation.x = -s * amp * (0.75 + run * 0.35);
-      b.shL.rotation.z = 0.1 + run * 0.08; b.shR.rotation.z = -0.1 - run * 0.08;
-      b.elL.rotation.x = -0.22 - Math.max(0, s) * 0.3 - run * 1.05; b.elR.rotation.x = -0.22 - Math.max(0, -s) * 0.3 - run * 1.05;
-      b.hips.position.y = 0.95 - 0.015 + Math.abs(c) * (0.03 + run * 0.045) - run * 0.06;
-      b.hips.rotation.y = s * (0.1 + run * 0.05); b.hips.rotation.z = c * 0.035;
-      b.chest.rotation.y = -s * (0.16 + run * 0.08); b.chest.rotation.z = -c * 0.025; b.chest.rotation.x = 0.03 + run * 0.28;
-      b.head.rotation.x = -b.chest.rotation.x * 0.75; b.head.rotation.y = s * 0.05;
-    } else {
-      // وقفة: نفَس، وتقل بيتنقل بين الرجلين، والراس بتبص حواليها
-      var br = Math.sin(u.t * 1.8), ws = Math.sin(u.t * 0.55);
-      b.chest.rotation.x = br * 0.022; b.head.rotation.y = Math.sin(u.t * 0.4) * 0.2; b.head.rotation.x = Math.sin(u.t * 0.31) * 0.04;
-      b.shL.rotation.x = br * 0.03 + 0.04; b.shR.rotation.x = -br * 0.03 + 0.04; b.elL.rotation.x = b.elR.rotation.x = -0.2;
-      b.hips.rotation.z = ws * 0.03; b.chest.rotation.z = -ws * 0.035; b.thL.rotation.z = -ws * 0.03; b.thR.rotation.z = -ws * 0.03;
-      b.knL.rotation.x = 0.05 + Math.max(0, ws) * 0.08; b.knR.rotation.x = 0.05 + Math.max(0, -ws) * 0.08;
-      b.hips.position.y = 0.95 - Math.max(0, br) * 0.006 - Math.abs(ws) * 0.006;
-    }
-    if (st.air) {
-      // نطة: الرجلين متطويين والدراعات فوق
-      b.thL.rotation.x = -0.95; b.knL.rotation.x = 1.4; b.thR.rotation.x = -0.25; b.knR.rotation.x = 0.85;
-      b.shL.rotation.set(-0.35, 0, 1.05); b.shR.rotation.set(-0.35, 0, -1.05); b.elL.rotation.x = b.elR.rotation.x = -0.45; b.chest.rotation.x = 0.1;
-    }
+    // حركات جاهزة متحولة لعضمنا: وقفة، مشي، جري، نطة
+    var sp = st.speed || 0;
+    if (st.air && G.ANIMS) { clipPose(b, 'jump', Math.min(0.2 + (st.airT || 0) * 0.8, G.ANIMS.jump.d * 0.62), null, 0); b.hips.position.y = Math.min(b.hips.position.y, 0.95); }
+    else if (sp > 0.25 && G.ANIMS) {
+      var wr = G.clamp((sp - 3.6) / 2.4, 0, 1), D = G.lerp(2.3, 3.9, wr);
+      u.ph = ((u.ph || 0) + dt * sp / D) % 1;
+      clipPose(b, 'walk', u.ph * G.ANIMS.walk.d, 'run', wr, u.ph * G.ANIMS.run.d);
+    } else if (G.ANIMS) clipPose(b, 'idle', (u.t * 0.9) % G.ANIMS.idle.d, null, 0);
     if (st.atk >= 0) {
       var k = st.atk, ty = st.atkType || 0, w, ek;
       if (ty === 1) { // ضربة راجعة من الشمال لليمين
@@ -344,6 +323,23 @@
     if (st.hurt > 0) { b.chest.rotation.x -= 0.35 * st.hurt; b.head.rotation.x -= 0.3 * st.hurt; }
     blend(u, b, dt, st.atk >= 0 || st.dead > 0 ? 26 : 12);
   };
+  // قراءة الحركة الجاهزة عند وقت معين (ومزج حركتين لو محتاج)
+  var CB_ORDER = ['hips', 'chest', 'head', 'shL', 'elL', 'shR', 'elR', 'thL', 'knL', 'thR', 'knR'], qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Quaternion(), qd = new THREE.Quaternion();
+  function sampleQ(c, t, bi, out) {
+    t = ((t % c.d) + c.d) % c.d; var F = c.f, n = F.length, x = (t / c.d) * n, i0 = Math.floor(x) % n, i1 = (i0 + 1) % n, f = x - Math.floor(x), A = F[i0], B = F[i1], o = 1 + bi * 4;
+    qc.set(A[o], A[o + 1], A[o + 2], A[o + 3]); qd.set(B[o], B[o + 1], B[o + 2], B[o + 3]); return out.copy(qc).slerp(qd, f);
+  }
+  function sampleY(c, t) { t = ((t % c.d) + c.d) % c.d; var F = c.f, n = F.length, x = (t / c.d) * n, i0 = Math.floor(x) % n, i1 = (i0 + 1) % n, f = x - Math.floor(x); return F[i0][0] + (F[i1][0] - F[i0][0]) * f; }
+  function clipPose(b, n1, t1, n2, w, t2) {
+    var A = G.ANIMS[n1], B2 = n2 ? G.ANIMS[n2] : null;
+    for (var i = 0; i < CB_ORDER.length; i++) {
+      sampleQ(A, t1, i, qa);
+      if (B2 && w > 0) { sampleQ(B2, t2, i, qb); qa.slerp(qb, w); }
+      b[CB_ORDER[i]].quaternion.copy(qa);
+    }
+    var y = sampleY(A, t1); if (B2 && w > 0) y = G.lerp(y, sampleY(B2, t2), w);
+    b.hips.position.y = y;
+  }
   // نعومة بين الحركات: كل عضمة بتروح لمكانها الجديد بالتدريج
   var BN = ['hips', 'chest', 'head', 'shL', 'elL', 'shR', 'elR', 'thL', 'knL', 'thR', 'knR'];
   function blend(u, b, dt, rate) {
@@ -537,6 +533,7 @@
       st.aim = this.aimT > 0 || !!this.aiming; if (this.heldT > 0) st.handsUp = true;
       if (this.reloadT > 0) { st.reload = true; st.aim = false; }
       if (this.landT > 0) { this.landT -= dt; st.land = Math.max(0, this.landT / 0.22); }
+      if (st.air) { this.airT = (this.airT || 0) + dt; st.airT = this.airT; } else this.airT = 0;
       if (this.inVeh) { st.seat = this.seatH; st.ride = this.inVeh.T.ride; st.speed = 0; }
       else if (this.sit != null) st.seat = this.sit;
     }

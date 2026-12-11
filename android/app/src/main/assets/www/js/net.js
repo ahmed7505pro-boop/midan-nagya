@@ -90,12 +90,16 @@
   };
 
   function sendTo(id, m) { if (isHost) { if (conns[id]) conns[id].send(m); } else if (hostConn) hostConn.send(m); }
+  // تحويل فلوس من تطبيق البنك
+  function gotPay(m) { var a = Math.floor(G.clamp(+m.amt || 0, 0, 10000000)); if (a > 0) { G.S.money += a; G.audio.coin(); G.phone.msg('البنك', 'وصلك تحويل ' + G.num(a) + ' ج من ' + String(m.n || 'لاعب').slice(0, 14) + '.'); G.save(true); } }
+  N.pay = function (id, amt) { if (!N.remotes[id]) return false; sendTo(id, { t: 'pay', to: id, amt: amt, n: G.settings.name || 'لاعب' }); return true; };
+  N.players = function () { return Object.keys(N.remotes).map(function (id) { return { id: id, n: N.remotes[id].name || 'لاعب' }; }); };
   function gotLoot(m) { var a = G.clamp(+m.amt || 0, 0, 100000); if (a > 0) { G.S.money += a; G.audio.coin(); G.ui.toast('خدت ' + G.num(a) + ' ج من ' + String(m.n || 'لاعب').slice(0, 14)); } }
   function onHostData(c, m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 's' && m.s) states[c.peer] = clean(m.s);
-    else if (m.t === 'hit' || m.t === 'loot' || m.t === 'report') {
-      if (m.to === myId) { if (m.t === 'hit') receiveHit(m); else if (m.t === 'loot') gotLoot(m); else gotReport(m); }
+    else if (m.t === 'hit' || m.t === 'loot' || m.t === 'report' || m.t === 'pay') {
+      if (m.to === myId) { if (m.t === 'hit') receiveHit(m); else if (m.t === 'loot') gotLoot(m); else if (m.t === 'pay') gotPay(m); else gotReport(m); }
       else if (conns[m.to]) conns[m.to].send(m);
     }
   }
@@ -110,6 +114,7 @@
     if (m.t === 'hit' && m.to === myId) receiveHit(m);
     if (m.t === 'loot' && m.to === myId) gotLoot(m);
     if (m.t === 'report' && m.to === myId) gotReport(m);
+    if (m.t === 'pay' && m.to === myId) gotPay(m);
   }
   // البيانات الجاية من الناس تانيين: نقبل أرقام ونصوص قصيرة بس
   function num(v, d) { v = +v; return isFinite(v) ? v : d; }
