@@ -98,8 +98,8 @@
   function onHostData(c, m) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 's' && m.s) states[c.peer] = clean(m.s);
-    else if (m.t === 'hit' || m.t === 'loot' || m.t === 'report' || m.t === 'pay') {
-      if (m.to === myId) { if (m.t === 'hit') receiveHit(m); else if (m.t === 'loot') gotLoot(m); else if (m.t === 'pay') gotPay(m); else gotReport(m); }
+    else if (m.t === 'hit' || m.t === 'loot' || m.t === 'report' || m.t === 'pay' || m.t === 'rkill') {
+      if (m.to === myId) { if (m.t === 'hit') receiveHit(m); else if (m.t === 'loot') gotLoot(m); else if (m.t === 'pay') gotPay(m); else if (m.t === 'rkill') gotRkill(m); else gotReport(m); }
       else if (conns[m.to]) conns[m.to].send(m);
     }
   }
@@ -115,7 +115,10 @@
     if (m.t === 'loot' && m.to === myId) gotLoot(m);
     if (m.t === 'report' && m.to === myId) gotReport(m);
     if (m.t === 'pay' && m.to === myId) gotPay(m);
+    if (m.t === 'rkill' && m.to === myId) gotRkill(m);
   }
+  // قتلت رفاعي الدسوقي: الحكومة كلها وراك بأقصى سرعة لحد ما تقع
+  function gotRkill(m) { G.rifaiHunt = true; G.game.setWanted(5); G.ui.big('قتلت رفاعي الدسوقي!', 2500); G.ui.toast('الحكومة كلها وراك.. ومش هتسيبك غير وإنت واقع', 5000); }
   // البيانات الجاية من الناس تانيين: نقبل أرقام ونصوص قصيرة بس
   function num(v, d) { v = +v; return isFinite(v) ? v : d; }
   function str(v, n) { return typeof v === 'string' ? v.slice(0, n) : ''; }
@@ -218,6 +221,7 @@
       if (!r.tgt || r.tgt.v || r.tgt.k || d > W.range + 0.3 || d < 0.01 || (dx * fx + dz * fz) / d < 0.35) return;
       var m = { t: 'hit', to: id, from: myId, d: Math.min(W.dmg * 0.7, 30), nx: dx / d, nz: dz / d, c: G.S.career === 'sarsagy' ? 1 : 0 };
       G.actors.callGang(null, id);
+      if (G.isRifai()) G.actors.rifaiMob(null, id);
       if (isHost) { if (conns[id]) conns[id].send(m); } else if (hostConn) hostConn.send(m);
       G.actors.spark(r.cur.x, 1.35, r.cur.z); G.audio.hit();
     });
@@ -226,9 +230,10 @@
     var d = G.clamp(num(m.d, 0), 0, 30), nx = G.clamp(num(m.nx, 0), -1, 1), nz = G.clamp(num(m.nz, 0), -1, 1);
     if (G.veh.cur || G.player.ko()) return;
     G.player.lastHitPvp = true; G.player.takeHit(d, nx, nz, null);
+    if (G.isRifai() && typeof m.from === 'string' && N.remotes[m.from]) { if (G.player.dead()) sendTo(m.from, { t: 'rkill', to: m.from }); else G.actors.rifaiMob(null, m.from); }
     if (typeof m.from === 'string' && N.remotes[m.from]) { foe = { id: m.from, t: G.time }; hitBy[m.from] = { t: G.time, n: N.remotes[m.from].name || 'لاعب' }; }
     // السرسجي اللي قتلك بياخد ٤٫٥٪ من فلوسك
-    if (G.player.dead() && m.c === 1 && typeof m.from === 'string') {
+    if (G.player.dead() && m.c === 1 && typeof m.from === 'string' && !G.isRifai()) {
       var amt = Math.min(100000, Math.floor(G.S.money * 0.045));
       if (amt > 0) { G.S.money -= amt; G.ui.toast('السرسجي خد منك ' + G.num(amt) + ' ج'); sendTo(m.from, { t: 'loot', to: m.from, amt: amt, n: G.settings.name || 'لاعب' }); }
     }

@@ -9,6 +9,10 @@ G.lerp = function (a, b, t) { return a + (b - a) * t; };
 G.angLerp = function (a, b, t) { var d = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI; return a + d * t; };
 G.dist2 = function (ax, az, bx, bz) { var dx = ax - bx, dz = az - bz; return Math.sqrt(dx * dx + dz * dz); };
 G.num = function (n) { return Math.round(n).toLocaleString('ar-EG'); };
+// رفاعي الدسوقي: فلوس مالهاش آخر
+G.RIFAI_M = 1e12;
+G.isRifai = function () { return G.S && G.S.career === 'rifai'; };
+G.moneyTxt = function () { return G.isRifai() ? '∞' : G.num(G.S.money) + ' ج'; };
 G.$ = function (id) { return document.getElementById(id); };
 G.esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 

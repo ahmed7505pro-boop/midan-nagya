@@ -178,6 +178,7 @@
     var cc = cols.map(function (c) { var t = new THREE.Color(c); return [t.r, t.g, t.b]; });
     for (var f = 0; f < nf; f++) {
       var col = cc[M.r[f]];
+      if (cols[7] && M.r[f] === 0) { var a0 = F[f * 3] * 3, a1 = F[f * 3 + 1] * 3, a2 = F[f * 3 + 2] * 3, cx = Math.abs(V[a0] + V[a1] + V[a2]) / 3, cy = (V[a0 + 1] + V[a1 + 1] + V[a2 + 1]) / 3; if (cx > 0.17 && cy > 0.99 && cy < 1.5) col = cc[7]; }
       for (var k = 0; k < 3; k++) {
         var vi = F[f * 3 + k], o = (f * 3 + k) * 3, w = M.w[vi];
         pos[o] = V[vi * 3]; pos[o + 1] = V[vi * 3 + 1]; pos[o + 2] = V[vi * 3 + 2];
@@ -196,7 +197,7 @@
     // مفاصل: [ارتفاع المفصل، العضمة التانية، مدى المزج]
     var WAIST = [1.04, 1, 0.07], NECK = [1.555, 1, 0.05];
     // الجسم كله ميش واحد متصل (زي الموديل المرجعي): الدراعات والرجلين والراس طالعين من نفس القطعة
-    baseBody(p, o.body || 'normal', [sk, sh, pa, sho, o.longSleeve ? sh : sh, '#211c18', o.longSleeve ? sh : sk]);
+    baseBody(p, o.body || 'normal', [sk, sh, pa, sho, o.longSleeve ? sh : sh, '#211c18', o.longSleeve ? sh : sk, o.longSleeve ? sh : null]);
     if (o.vest) L(p, o.vest, 1, [[1.05, 0.176, 0.12], [1.2, 0.19, 0.13, 0.01], [1.3, 0.218, 0.145, 0.026], [1.4, 0.242, 0.142, 0.016]], 0, 6, [[1.05, 0, 0.06]]);
     var hs = o.hairStyle || 'short';
     if (hs === 'short' || hs === 'side') {
@@ -224,7 +225,8 @@
     });
     p.push(P(SPHs, '#8a4b3c', 0, 1.687, 0.104, 0.042, 0.011, 0.014, 0, 0, 0, 2));
     if (o.mustache) p.push(P(new THREE.BoxGeometry(1, 1, 1), hr, 0, 1.708, 0.112, 0.078, 0.017, 0.02, 0, 0, 0, 2));
-    if (o.beard === 'light') L(p, o.beardC || '#3a3a3a', 2, [[1.61, 0.04, 0.045, 0.045], [1.645, 0.07, 0.08, 0.03], [1.69, 0.088, 0.1, 0.016]]);
+    if (o.beard === 'thin') { L(p, o.beardC || '#3a3a3a', 2, [[1.632, 0.05, 0.056, 0.05], [1.65, 0.076, 0.086, 0.03], [1.69, 0.091, 0.101, 0.016]]); }
+    else if (o.beard === 'light') L(p, o.beardC || '#3a3a3a', 2, [[1.61, 0.04, 0.045, 0.045], [1.645, 0.07, 0.08, 0.03], [1.69, 0.088, 0.1, 0.016]]);
     else if (o.beard) L(p, o.beardC || '#3a3a3a', 2, [[1.6, 0.047, 0.051, 0.042], [1.645, 0.074, 0.084, 0.028], [1.72, 0.09, 0.1, 0.012]]);
     if (o.cap) { L(p, o.cap, 2, [[1.83, 0.096, 0.108, -0.006], [1.89, 0.088, 0.1, -0.008], [1.94, 0.05, 0.06, -0.01]]); p.push(P(new THREE.BoxGeometry(1, 1, 1), o.cap, 0, 1.845, 0.15, 0.16, 0.018, 0.12, 0.1, 0, 0, 2)); }
     if (o.hat) L(p, o.hat, 2, [[1.82, 0.098, 0.108], [1.95, 0.094, 0.102]], 0, 8);
@@ -440,6 +442,8 @@
     var self = this, p = this.root.position, best = null, bd = 1e9;
     if (self.arena) {
       var at = self.foeT; if (at && !at.dead() && G.dist2(at.root.position.x, at.root.position.z, p.x, p.z) <= W.range && A.clearLine(p.x, p.z, at.root.position.x, at.root.position.z)) best = at;
+    } else if (self.hunt || self.mob) {
+      var ht = self.hunt || self.mob.t; if (ht && !ht.dead() && G.dist2(ht.root.position.x, ht.root.position.z, p.x, p.z) <= W.range && A.clearLine(p.x, p.z, ht.root.position.x, ht.root.position.z)) best = ht;
     } else if (self.kind === 'guard') {
       var gt = self.target; if (gt && !gt.dead() && G.dist2(gt.root.position.x, gt.root.position.z, p.x, p.z) <= W.range && A.clearLine(p.x, p.z, gt.root.position.x, gt.root.position.z)) best = gt;
     } else A.list.forEach(function (t) {
@@ -484,6 +488,7 @@
       if (self.kind === 'guard') { if (t !== self.target) return; }
       else if (self.hunt) { if (t !== self.hunt) return; }
       else if (self.arena) { if (t !== self.foeT) return; }
+      else if (self.mob) { if (t !== self.mob.t) return; }
       else if (self.kind !== 'player' && t.kind !== 'player') return;
       if (self.kind === 'player' && t.kind === 'guard') return;
       var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
@@ -498,14 +503,20 @@
   Actor.prototype.takeHit = function (dmg, nx, nz, from) {
     if (this.dead()) return;
     // عريس الجنة: الشرطة متقدرش تأذيه
-    if (this.kind === 'player' && G.S.career === 'groom' && from && from.kind === 'police') return;
+    if (this.kind === 'player' && G.S.career === 'groom' && from && from.kind === 'police' && !G.rifaiHunt) return;
+    if (this.kind === 'player' && G.rifaiHunt && from && from.kind === 'police') dmg *= 4;
     if (this.kind === 'player' && from && from.root && from.kind !== 'police') { var L = this.attackers || (this.attackers = []); L = this.attackers = L.filter(function (x) { return x.a !== from; }); L.unshift({ a: from, t: G.time }); if (L.length > 5) L.pop(); }
     this.hp = Math.max(0, this.hp - dmg); G.audio.hit();
     var p = this.root.position; A.spark(p.x - nx * 0.3, 1.35, p.z - nz * 0.3);
     this.knock = { x: nx * 5, z: nz * 5, t: 0.15 }; this.hurtT = 0.25;
     if (this.bar && this.kind !== 'player') { this.bar.visible = true; this.barT = 5; A.setBar(this.bar, this.hp / this.maxHp); }
     if (this.kind === 'player' && from && from.root) { this.lastAttacker = from; this.lastAttackT = G.time; }
-    if (from === G.player && this.youth && G.youth && !(G.fight && G.fight.on)) G.youth.provoke(this.youth);
+    if (from === G.player && this.youth && G.youth && !(G.fight && G.fight.on) && !G.isRifai()) G.youth.provoke(this.youth);
+    // رفاعي: اللي يضربه أو يضربه هو.. الشارع كله ينزل فيه
+    if (G.isRifai() && !(G.fight && G.fight.on)) {
+      if (from === G.player && this.kind !== 'player' && this.kind !== 'guard' && !this.mob) A.rifaiMob(this, null);
+      else if (this.kind === 'player' && from && from.root && from !== this && from.kind !== 'guard' && !from.mob) A.rifaiMob(from, null);
+    }
     if (from === G.player && this.kind !== 'player' && this.kind !== 'guard' && this.carHitT !== G.time) A.callGang(this, null);
     if (this.onHit) this.onHit(from);
     if (this.hp <= 0) this.die(from);
@@ -665,7 +676,23 @@
       }
       if (dp > 110 && a.kind === 'resident') { a.remove(); A.spawnResident(pp); continue; }
       a.speed = 0;
-      if (a.kind === 'resident') {
+      if (a.kind === 'resident' && a.mob) {
+        // الناس قالبة على اللي مد إيده على رفاعي
+        var mb = a.mob, mt = mb.t, mpos = null;
+        if (mt) { if (!mt.dead() && mt.root.parent) mpos = mt.root.position; }
+        else if (mb.id && G.net && G.net.posOf) mpos = G.net.posOf(mb.id);
+        if (!mpos || G.time - mb.T > 45) { a.mob = null; a.fleeT = 0; a.target = A.sidewalkPoint(p, 35); }
+        else {
+          var mx = mpos.x - p.x, mz = mpos.z - p.z, md = Math.sqrt(mx * mx + mz * mz);
+          a.yaw = G.angLerp(a.yaw, Math.atan2(mx, mz), dt * 8);
+          if (md > 1.4) a.speed = 6.4;
+          if (md < 1.9 && Math.random() < dt * 2.2) { var mW = G.WEAP[a.weapon] || G.WEAP.fist; if (a.attack() && !mt && mb.id) G.net.followerHit(mb.id, mW.dmg, p); }
+          if (md > 90) a.root.position.set(mpos.x + G.rand(-12, 12), 0, mpos.z + G.rand(-12, 12));
+        }
+      } else if (a.kind === 'resident' && a.cowerT > 0) {
+        // اللي الناس نازلة فيه: متكتّف مكانه
+        a.cowerT -= dt; a.model.rotation.z = Math.sin(G.time * 30) * 0.03; if (a.cowerT <= 0) a.model.rotation.z = 0;
+      } else if (a.kind === 'resident') {
         if (a.heldT > 0) { a.heldT -= dt; a.face(pp.x, pp.z, dt * 6); a.model.rotation.z = Math.sin(G.time * 45) * 0.035; if (a.heldT <= 0) { a.model.rotation.z = 0; a.giveT = 4; } }
         else if (a.giveT > 0) {
           // المواطن قلقان وجاي يدّيك الفلوس
@@ -681,14 +708,15 @@
           if (dp < 2.6 && !pv) { a.speed = 0; a.face(pp.x, pp.z, dt * 5); }
         }
       } else if (a.kind === 'police' && a.hunt) {
-        // عسكري جاي على حد اتبلّغ عنه
-        var ht = a.hunt;
+        // عسكري جاي على حد اتبلّغ عنه (أو على اللي قتل رفاعي.. ودول سريعين)
+        var ht = a.hunt, hsp = a.fast ? 7.8 : 5.5;
         if (ht.dead() || !ht.root.parent) { a.huntDone = (a.huntDone || 0) + dt; if (a.huntDone > 12) { a.remove(); continue; } }
-        else { var hq = ht.root.position, hdx = hq.x - p.x, hdz = hq.z - p.z, hdd = Math.sqrt(hdx * hdx + hdz * hdz); a.yaw = G.angLerp(a.yaw, Math.atan2(hdx, hdz), dt * 8); if (hdd > 1.3) a.speed = 5.5; if (hdd < 1.9 && Math.random() < dt * 2.5) a.attack(); if (hdd > 60) { a.root.position.set(hq.x + 6, 0, hq.z + 6); } }
+        else { var hq = ht.root.position, hdx = hq.x - p.x, hdz = hq.z - p.z, hdd = Math.sqrt(hdx * hdx + hdz * hdz); a.yaw = G.angLerp(a.yaw, Math.atan2(hdx, hdz), dt * 8); var hgun = G.WEAP[a.weapon] && G.WEAP[a.weapon].gun, hr = hgun ? 12 : 1.9, hsee = !hgun || A.clearLine(p.x, p.z, hq.x, hq.z); if (hdd > hr - 0.6 || !hsee) a.speed = hsp; if (hdd < hr && hsee && Math.random() < dt * (a.fast ? (hgun ? 1.6 : 4) : 2.5)) a.attack(); if (hdd > 60) { a.root.position.set(hq.x + 6, 0, hq.z + 6); } }
       } else if (a.kind === 'police') {
         if (Wl > 0 && (dp < 45 || a.chase)) {
-          a.chase = true; a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 8); a.speed = dp > 1.3 ? 4.8 : 0;
-          if (dp < 1.8 && !P.dead() && Math.random() < dt * 0.8) a.attack();
+          a.chase = true; a.yaw = G.angLerp(a.yaw, Math.atan2(dpx, dpz), dt * 8); a.speed = dp > 1.3 ? (G.rifaiHunt ? 7.6 : 4.8) : 0;
+          if (dp < 1.8 && !P.dead() && Math.random() < dt * (G.rifaiHunt ? 3 : 0.8)) a.attack();
+          if (G.rifaiHunt && dp > 70) a.root.position.set(pp.x + G.rand(-20, 20), 0, pp.z + G.rand(-20, 20));
         } else {
           a.chase = false;
           var hx = a.patrol.x - p.x, hz = a.patrol.z - p.z, hd = Math.sqrt(hx * hx + hz * hz);
@@ -823,6 +851,29 @@
     var q = t.root.position;
     for (var i = 0; i < 2; i++) { var s = A.sidewalkPoint(q, 14), c = A.spawnPolice(s.x, s.z, false); c.hunt = t; c.dmgMul = 1.2; }
     if (t.kind === 'resident') t.fleeT = 0;
+  };
+  // رفاعي الدسوقي: الناس اللي في الشارع بتقلب على أي حد يضربه أو هو يضربه
+  var MOB_W = ['shoma', 'khashaba', 'matwa', 'shakoosh', 'fist', 'ganzir'], lastMob = { t: null, id: null, T: -9 };
+  A.rifaiMob = function (victim, remoteId) {
+    if (lastMob.t === victim && lastMob.id === remoteId && G.time - lastMob.T < 2) return;
+    lastMob = { t: victim, id: remoteId, T: G.time };
+    var c = victim ? victim.root.position : (G.net && G.net.posOf(remoteId)); if (!c) return;
+    var pp = G.player.root.position, n = 0;
+    for (var k = 0; k < 5; k++) A.spawnResident(pp);
+    A.list.forEach(function (a) {
+      if (a.kind !== 'resident' || a.dead() || a === victim || G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z) > 60) return;
+      if (!a.mob) { a.heldT = 0; a.giveT = 0; if (!a.weapon || a.weapon === 'fist') { var w = G.pick(MOB_W); a.weapon = w; A.setWeapon(a.model, w); } a.dmgMul = 0.8; }
+      a.mob = { t: victim, id: remoteId, T: G.time }; n++;
+    });
+    if (victim && victim.kind === 'resident') { victim.fleeT = 0; victim.cowerT = 30; }
+    if (n) G.ui.toast(G.pick(['الشارع كله قلب عليه!', 'ده رفاعي الدسوقي يا ولاد! انزلوا فيه', 'الناس كلها نزلت فيه ضرب']));
+  };
+  // لو حد قتل رفاعي: الحكومة كلها تفضل وراه لحد ما يقع، وبسرعة
+  A.rifaiAvenge = function (t) {
+    var q = t.root.position;
+    for (var i = 0; i < 7; i++) { var s = A.sidewalkPoint(q, 18), c = A.spawnPolice(s.x, s.z, false); c.hunt = t; c.fast = true; c.dmgMul = 2.2; c.maxHp = c.hp = 180; c.weapon = i < 3 ? 'pistol' : 'shoma'; A.setWeapon(c.model, c.weapon); }
+    if (t.kind === 'resident') t.fleeT = 0;
+    G.ui.toast('الحكومة كلها نزلت ورا اللي قتل رفاعي!', 4000);
   };
   A.clearGang = function () { for (var k = A.list.length - 1; k >= 0; k--) if (A.list[k].role === 'gang') A.list[k].remove(); };
   // ---------- عيال بيلعبوا كورة ----------

@@ -37,7 +37,7 @@
       return;
     }
     coolT -= dt;
-    if (coolT > 0 || busy()) return;
+    if (coolT > 0 || busy() || G.isRifai()) return;
     if (G.dist2(pp.x, pp.z, V.c.x, V.c.z) < 34) {
       coolT = 50; approach = G.pick(leaders);
       G.audio.click();
@@ -110,6 +110,13 @@
   }
   F.lose = function () { lose('خسرت الجولة'); };
   F.start = function (gi) { start(gi); };
+  // إنت اللي رايح تتحداهم
+  F.nearLeader = function (pp) { if (F.on || approach) return null; var b = null, bd = 2.6; leaders.forEach(function (L) { var d = G.dist2(L.root.position.x, L.root.position.z, pp.x, pp.z); if (d < bd) { bd = d; b = L; } }); return b; };
+  F.challenge = function (L) {
+    L.face(G.player.root.position.x, G.player.root.position.z, 1);
+    if (G.isRifai()) { var g = F.GANGS[L.gang]; G.ui.dialog([[g.lead, 'لا لا لا.. ده إنت رفاعي الدسوقي!'], [g.lead, 'إحنا نتحدى أي حد في الميدان.. إلا إنت يا ريّس. ' + g.n + ' كلها تحت أمرك.']]); return; }
+    offer(L);
+  };
   // جولة في الشارع مع شلة شباب (من غير قفص)
   F.startStreet = function (o) {
     cur = { g: { n: o.name, stake: o.stake, rep: o.rep }, street: true, c: o.c }; F.on = true; endT = 0; ours = [];

@@ -77,20 +77,29 @@
 
   // ---------- البطل ----------
   // السرسجي صحته أعلى من الباقي
-  game.maxHp = function () { return G.S.career === 'sarsagy' ? 225 : 100; };
-  game.applyCareer = function () { var P = G.player; if (!P) return; var m = game.maxHp(); if (P.maxHp !== m) { P.maxHp = m; P.hp = m; } };
+  game.maxHp = function () { return G.isRifai() ? 300 : G.S.career === 'sarsagy' ? 225 : 100; };
+  // رفاعي الدسوقي: جسم معضّل، أصلع، دقن رفيعة محددة، أسمراني، وبدلة سودا نضيفة.. ومعاه كل الأسلحة
+  game.setupRifai = function () {
+    var S = G.S; S.look = { skin: '#9a6a44', hairStyle: 'bald', hair: '#140f0c', brows: 'thick', beard: 'thin', mus: '', body: 'muscle' };
+    S.clothes = { shirt: '#1a1a1c', pants: '#111111', cap: '', suit: true };
+    S.money = G.RIFAI_M; S.weapons = Object.keys(G.WEAP); S.ammo = S.ammo || {}; S.mag = S.mag || {};
+    S.weapons.forEach(function (k) { var W = G.WEAP[k]; if (W.gun) { S.ammo[k] = Math.max(S.ammo[k] || 0, W.ammo * 10); S.mag[k] = W.mag; } });
+    S.quick = ['ak', 'pistol', 'saif']; S.guards = 0;
+    if (G.player) { game.refreshLook(); game.equip('ak'); }
+  };
+  game.applyCareer = function () { if (G.isRifai() && !G.S.rifaiSet) { G.S.rifaiSet = 1; game.setupRifai(); } var P = G.player; if (!P) return; var m = game.maxHp(); if (P.maxHp !== m) { P.maxHp = m; P.hp = m; } };
   function makePlayer() {
     var mh = game.maxHp(), P = new G.actors.Actor({ kind: 'player', x: G.S.pos[0], z: G.S.pos[2], hp: mh, look: game.playerLook() });
     P.maxHp = mh; P.hp = Math.min(mh, G.S.hp || mh); P.r = 0.36;
-    P.onDie = function () { P.koWait = 2.8; };
+    P.onDie = function (from) { P.koWait = 2.8; if (G.isRifai() && from && from.root && from !== P && !(G.fight && G.fight.on)) G.actors.rifaiAvenge(from); };
     P.onHit = function () { P.lastHurt = G.time; };
     G.player = P; game.equip(G.S.equipped);
   }
   game.playerLook = function (lk) {
     var c = G.S.clothes, l = Object.assign({ skin: '#b07a50', hairStyle: 'short', hair: '#1b1410', brows: 'thick', beard: '', mus: '', body: 'normal' }, lk || G.S.look || {});
-    var o = { shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, skin: l.skin, hair: l.hair, hairStyle: l.hairStyle, brows: l.brows, browC: l.hair, body: l.body };
+    var o = { shirt: c.shirt, pants: c.pants, cap: c.cap || undefined, vest: c.suit ? '#070707' : undefined, longSleeve: c.suit || undefined, skin: l.skin, hair: l.hair, hairStyle: l.hairStyle, brows: l.brows, browC: l.hair, body: l.body };
     if (l.mus) o.mustache = true;
-    if (l.beard) { o.beard = l.beard === 'light' ? 'light' : true; o.beardC = l.hair; }
+    if (l.beard) { o.beard = l.beard === 'light' || l.beard === 'thin' ? l.beard : true; o.beardC = l.hair; }
     if (l.hairStyle === 'bald') o.hairStyle = 'none';
     return o;
   };
@@ -160,17 +169,18 @@
     G.veh.policeCars.forEach(function (v) { near = Math.min(near, G.dist2(v.root.position.x, v.root.position.z, pp.x, pp.z) - 1.5); });
     G.audio.siren(near < 60);
     // النجوم بتقل لوحدها مع الوقت لو مفيش جرايم جديدة وماحدش ماسك فيك
-    if (G.time - lastCrimeT > 25 && foot > 6) { decayT += dt; if (decayT > 20) { decayT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تهدى' : 'الحكومة سابتك'); return; } }
+    if (G.rifaiHunt) { lostT = 0; decayT = 0; }
+    else if (G.time - lastCrimeT > 25 && foot > 6) { decayT += dt; if (decayT > 20) { decayT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تهدى' : 'الحكومة سابتك'); return; } }
     var v = G.veh.cur, slow = !v || Math.abs(v.speed) < 2;
-    if (!P.ko() && slow && near < (v ? 3 : 1.3)) { bustT += dt; if (bustT > (v ? 3 : 2.2)) return game.busted(); }
+    if (!G.rifaiHunt && !P.ko() && slow && near < (v ? 3 : 1.3)) { bustT += dt; if (bustT > (v ? 3 : 2.2)) return game.busted(); }
     else bustT = Math.max(0, bustT - dt);
-    if (near > 28) { lostT += dt; if (lostT > 7) { lostT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تتوه منك' : 'تهت منهم! الحكومة سابتك'); } }
+    if (near > 28 && !G.rifaiHunt) { lostT += dt; if (lostT > 7) { lostT = 0; game.setWanted(lv - 1); G.ui.toast(lv - 1 ? 'الحكومة بدأت تتوه منك' : 'تهت منهم! الحكومة سابتك'); } }
     else lostT = 0;
   }
   game.busted = function () {
     if (game.mode !== 'play') return;
     G.story.fail('اتمسكت!', true);
-    var lost = Math.min(10000, Math.floor(G.S.money * 0.2)), w = G.S.equipped, lostW = '';
+    var lost = G.isRifai() ? 0 : Math.min(10000, Math.floor(G.S.money * 0.2)), w = G.isRifai() ? 'fist' : G.S.equipped, lostW = '';
     G.S.money -= lost;
     if (w !== 'fist') { G.S.weapons.splice(G.S.weapons.indexOf(w), 1); lostW = ' و' + G.WEAP[w].name; game.equip('fist'); }
     G.S.rep = Math.max(0, G.S.rep - 3);
@@ -181,7 +191,7 @@
     var hs = G.world.places.hospital.spawn;
     if (G.player.lastHitPvp) { G.player.lastHitPvp = false; respawn(hs, 'صاحبك خلّص عليك!', 'رجعت من المستشفى.. ردّها له'); return; }
     G.story.fail('مُت', true);
-    var lost = Math.min(10000, Math.floor(G.S.money * 0.15)); G.S.money -= lost;
+    var lost = G.isRifai() ? 0 : Math.min(10000, Math.floor(G.S.money * 0.15)); G.S.money -= lost;
     respawn(hs, 'مُت!', 'صحيت في المستشفى ودفعت ' + G.num(lost) + ' ج علاج');
   }
   game.respawn = function (p, title, msg) { respawn(p, title, msg); };
@@ -190,6 +200,7 @@
     if (G.veh.cur) game.exitVehicle(true);
     G.ui.fade(true);
     setTimeout(function () {
+      if (G.rifaiHunt) { G.rifaiHunt = false; }
       game.setWanted(0);
       var P = G.player; P.revive(game.maxHp()); P.hp = P.maxHp = game.maxHp();
       P.root.position.set(p.x, 0, p.z); P.knock = null;
@@ -256,6 +267,7 @@
     }
     var hb = G.world.places.homeBed; if (hb && G.dist2(pp.x, pp.z, hb.x, hb.z) < 2.6) return { k: 'bed', label: 'نام' };
     var yg = G.youth && G.youth.near(pp, 2.6); if (yg) return { k: 'youth', g: yg, label: 'اتحداهم' };
+    var fl = G.fight && G.fight.nearLeader && G.fight.nearLeader(pp); if (fl) return { k: 'vgang', L: fl, label: 'اتحداهم' };
     {
       var mv = null, md = 2.6;
       G.actors.list.forEach(function (a) { if (a.kind === 'resident' && !a.dead() && !a.mugged && !(a.heldT > 0) && !(a.giveT > 0)) { var d2 = G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z); if (d2 < md) { md = d2; mv = a; } } });
@@ -272,6 +284,7 @@
     else if (t.k === 'veh') game.enterVehicle(t.v);
     else if (t.k === 'bed') sleep();
     else if (t.k === 'youth') G.youth.challenge(t.g);
+    else if (t.k === 'vgang') G.fight.challenge(t.L);
     else if (t.k === 'uber') G.phone.takeRide();
     else if (t.k === 'mug') { t.a.heldT = 2.2; t.a.fleeT = 0; t.a.speed = 0; G.player.yaw = Math.atan2(t.a.root.position.x - G.player.root.position.x, t.a.root.position.z - G.player.root.position.z); G.player.attack && (G.player.aimT = 2.2); G.ui.toast('هات اللي معاك!'); }
     else if (t.k === 'house') startBreak(t.h);
@@ -573,6 +586,8 @@
       updateCamera(paused ? 0 : dt);
       G.world.setTime(G.S.time, scene, G.player.root.position);
       hudT -= dt; if (hudT <= 0) { hudT = 0.1; G.ui.hud(); G.ui.mini(); }
+      // رفاعي: أي حاجة يشتريها من أي محل.. «خليها عليّا»
+      if (G.isRifai() && G.S.money !== G.RIFAI_M) { var spent = G.S.money < G.RIFAI_M, mp = document.getElementById('modalP'); G.S.money = G.RIFAI_M; if (spent && G.ui.open && !(mp && mp.classList.contains('phone'))) G.ui.toast(G.pick(['خليها عليّا يا ريّس.. ببلاش', 'عيب يا معلم رفاعي، دي هدية مني', 'فلوس إيه يا ريّس! خليها عليّا'])); }
       G.S.hp = G.player.hp;
       // تخفيف الجرافيك تلقائيًا لو الجهاز تقيل
       if (!fpsChecked && G.settings.quality === 'auto') {

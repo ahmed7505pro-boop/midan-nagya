@@ -79,6 +79,7 @@
   };
   Y.challenge = function (g) {
     var L = g.m[0]; if (!L) return;
+    if (G.isRifai()) { g.m.forEach(function (a) { a.face(G.player.root.position.x, G.player.root.position.z, 1); }); G.ui.dialog([[g.leader, 'لا لا يا عم.. ده إنت رفاعي الدسوقي!'], [g.leader, 'إحنا مين عشان ننزل قدامك يا ريّس؟ اتفضل عدّي.']]); return; }
     g.m.forEach(function (a) { a.walkTo = null; a.face(G.player.root.position.x, G.player.root.position.z, 1); });
     if (G.S.money < g.stake) { G.ui.dialog([[g.leader, 'عايز تنزل جولة معانا؟ هات ' + G.num(g.stake) + ' ج الأول يا كبير.. إنت مفلس.']]); return; }
     G.ui.dialog([[g.leader, 'إيه يا كبير؟ عايز تنزل جولة معانا؟'], [g.leader, 'إحنا ' + G.num(g.n) + '.. على ' + G.num(g.stake) + ' ج، واللي يقع الأول يدفع.']],

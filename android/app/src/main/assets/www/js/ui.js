@@ -34,7 +34,7 @@
   var last = {};
   U.hud = function () {
     var S = G.S;
-    if (last.m !== S.money) { $('money').textContent = G.num(S.money) + ' ج'; last.m = S.money; }
+    if (last.m !== S.money) { $('money').textContent = G.moneyTxt(); last.m = S.money; }
     if (last.r !== S.rep) { $('rep').textContent = 'السمعة: ' + G.num(S.rep); last.r = S.rep; }
     var hp = G.player ? Math.max(0, G.player.hp) : 100;
     var hpp = G.player ? hp / (G.player.maxHp || 100) * 100 : 100;
@@ -247,7 +247,7 @@
     var h = '<h2>' + E(title || 'مخزن سري') + '</h2><p>بيع وشرا من غير أسئلة. معاك ' + G.num(G.S.money) + ' ج</p>';
     var st = G.S.stolen || [], sv = st.reduce(function (t, x) { return t + x.v; }, 0);
     if (sv) h += '<div class="row"><div class="info">بيع المسروقات<small>' + E(st.map(function (x) { return x.n; }).join('، ')) + '</small></div><button data-a="sell">' + G.num(sv) + ' ج</button></div>';
-    var canHaggle = sv && G.S.career === 'dealer' && title === 'مخزن عم شوقي';
+    var canHaggle = sv && (G.S.career === 'dealer' || G.isRifai()) && title === 'مخزن عم شوقي';
     if (canHaggle) h += '<div class="row"><div class="info">فاصل عم شوقي<small>' + ((G.S.stock || 0) >= 5 ? 'هتدّيله ٥ وحدات بضاعة على البيعة وتاخد سعر أعلى' : 'محتاج ٥ وحدات بضاعة معاك عشان تفاصل') + '</small></div><button data-a="haggle"' + ((G.S.stock || 0) < 5 ? ' disabled' : '') + '>فاصل</button></div>';
     Object.keys(G.WEAP).forEach(function (k) {
       if (k === 'fist') return; var W = G.WEAP[k], has = G.S.weapons.indexOf(k) >= 0;
@@ -419,13 +419,26 @@
   U.CAREERS = {
     groom: { n: 'عريس جنة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. الشرطة متقدرش تأذيك، وعندك تطبيق «بلّغ» تبلّغ بيه الشرطة على أي حد يضربك. وتقدر تسرق البيوت وتعمل عصابة', d: 'شغلك على قدك: سواق توكتوك، وشغل في القهاوي، ولفّات بالموتوسيكلات. وتقدر تسرق البيوت وتثبّت الناس في الشارع.', c: '#2f8f5e' },
     dealer: { n: 'ديلر', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٤ بودي جارد وتطوّرهم، وتمسك أي سلاح، وتسرق بيوت وتفاصل عم شوقي في المسروقات', d: 'بتبيع بضاعة بكميات كبيرة من تطبيق مخصوص على موبايلك، وفلوسك كتير. وتقدر تأجّر لحد ٤ بودي جارد وتطوّرهم. وتقدر تسرق بيوت، ولو معاك بضاعة تفاصل عم شوقي في المسروقات. عيبها: مش هتقدر تشيل غير مطوة ومسدس.', c: '#7a2d5a' },
+    rifai: { n: 'رفاعي الدسوقي', hidden: true, d: 'كبير المنطقة. معاك كل الأسلحة، وفلوسك مالهاش آخر، وكل تطبيقات الديلر والسرسجي على موبايلك (من غير بودي جارد). أي حد يمد إيده عليك أو تضربه، الشارع كله يقلب عليه. ومحدش في فيكتوريا يقدر يتحداك. ولو حد قتلك، الحكومة كلها تفضل وراه لحد ما يقع.', c: '#d4af37' },
     sarsagy: { n: 'سرسجي', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. صحتك أعلى من الكل (٢٢٥ بدل ١٠٠). ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه', d: 'ملكش شغلانة: بتسرق البيوت وتثبّت الناس في الشارع. ولما تقتل لاعب أونلاين بتاخد ٤٫٥٪ من فلوسه.', c: '#c8442e' }
   };
+  function codes() { try { return JSON.parse(localStorage.getItem('mn_codes') || '[]'); } catch (e) { return []; } }
+  var CODES = { '9419': 'rifai' };
   U.career = function (done) {
+    var got = codes();
     var h = '<h2>اختار مهنتك</h2><p>المهنة بتحدد شغلك والتطبيقات اللي على موبايلك. مش هتقدر تغيّرها غير بلعبة جديدة.</p>';
-    Object.keys(U.CAREERS).forEach(function (k) { var c = U.CAREERS[k]; h += '<div class="row"><div class="info"><b style="color:' + c.c + ';filter:brightness(1.6)">' + c.n + '</b><small>' + E(c.d) + '</small></div><button data-c="' + k + '">اختار</button></div>'; });
+    Object.keys(U.CAREERS).forEach(function (k) { var c = U.CAREERS[k]; if (c.hidden && got.indexOf(k) < 0) return; h += '<div class="row"><div class="info"><b style="color:' + c.c + ';filter:brightness(1.6)">' + c.n + '</b><small>' + E(c.d) + '</small></div><button data-c="' + k + '">اختار</button></div>'; });
+    h += '<h3>أكواد الشخصيات</h3><div class="row"><input id="crCode" type="text" inputmode="numeric" maxlength="4" placeholder="كود من ٤ أرقام" style="flex:1;text-align:center;letter-spacing:6px"><button class="alt" id="crCodeGo">فعّل</button></div>';
     $('createP').innerHTML = h; $('create').classList.remove('hide');
-    $('createP').onclick = function (e) { var b = e.target.closest('[data-c]'); if (!b) return; G.audio.ok(); G.S.career = b.getAttribute('data-c'); $('create').classList.add('hide'); done(); };
+    $('createP').onclick = function (e) {
+      if (e.target.id === 'crCodeGo') {
+        var v = ($('crCode').value || '').replace(/[٠-٩]/g, function (c) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(c); }).trim(), k = CODES[v];
+        if (!/^\d{4}$/.test(v)) { U.toast('الكود ٤ أرقام'); return; }
+        if (!k) { G.audio.click(); U.toast('الكود غلط'); return; }
+        var L = codes(); if (L.indexOf(k) < 0) { L.push(k); try { localStorage.setItem('mn_codes', JSON.stringify(L)); } catch (x) {} }
+        G.audio.ok(); U.toast('اتفتحت شخصية ' + U.CAREERS[k].n); U.career(done); return;
+      }
+      var b = e.target.closest('[data-c]'); if (!b) return; G.audio.ok(); G.S.career = b.getAttribute('data-c'); $('create').classList.add('hide'); done(); };
   };
   U.netMsg = function (t) { var m = $('msgNet'); if (m) m.textContent = t; else U.toast(t, 3500); };
 
