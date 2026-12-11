@@ -859,15 +859,18 @@
     if (lastMob.t === victim && lastMob.id === remoteId && G.time - lastMob.T < 2) return;
     lastMob = { t: victim, id: remoteId, T: G.time };
     var c = victim ? victim.root.position : (G.net && G.net.posOf(remoteId)); if (!c) return;
+    // أقرب ٥ بس من الناس للي هيضربوه (عشان اللعبة متهنجش)
     var pp = G.player.root.position, n = 0;
-    for (var k = 0; k < 5; k++) A.spawnResident(pp);
-    A.list.forEach(function (a) {
-      if (a.kind !== 'resident' || a.dead() || a === victim || G.dist2(a.root.position.x, a.root.position.z, pp.x, pp.z) > 60) return;
-      if (!a.mob) { a.heldT = 0; a.giveT = 0; if (!a.weapon || a.weapon === 'fist') { var w = G.pick(MOB_W); a.weapon = w; A.setWeapon(a.model, w); } a.dmgMul = 0.8; }
+    var C = A.list.filter(function (a) { return a.kind === 'resident' && !a.dead() && a !== victim && !a.mob && G.dist2(a.root.position.x, a.root.position.z, c.x, c.z) < 60; });
+    C.sort(function (a, b) { return G.dist2(a.root.position.x, a.root.position.z, c.x, c.z) - G.dist2(b.root.position.x, b.root.position.z, c.x, c.z); });
+    var cur = A.list.filter(function (a) { return a.mob && !a.dead(); });
+    cur.forEach(function (a) { a.mob = { t: victim, id: remoteId, T: G.time }; n++; });
+    C.slice(0, Math.max(0, 5 - cur.length)).forEach(function (a) {
+      a.heldT = 0; a.giveT = 0; if (!a.weapon || a.weapon === 'fist') { var w = G.pick(MOB_W); a.weapon = w; A.setWeapon(a.model, w); } a.dmgMul = 0.8;
       a.mob = { t: victim, id: remoteId, T: G.time }; n++;
     });
     if (victim && victim.kind === 'resident') { victim.fleeT = 0; victim.cowerT = 30; }
-    if (n) G.ui.toast(G.pick(['الشارع كله قلب عليه!', 'ده رفاعي الدسوقي يا ولاد! انزلوا فيه', 'الناس كلها نزلت فيه ضرب']));
+    if (n) G.ui.toast(G.pick(['الناس قلبت عليه!', 'ده رفاعي الدسوقي يا ولاد! انزلوا فيه', 'رجالة الشارع نزلوا فيه ضرب']));
   };
   // لو حد قتل رفاعي: الحكومة كلها تفضل وراه لحد ما يقع، وبسرعة
   A.rifaiAvenge = function (t) {
