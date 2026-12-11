@@ -409,19 +409,16 @@
       var GW = G.WEAP[G.S.equipped];
       if (I.aimT) { I.aimT = false; if (GW && GW.gun) P.aiming = !P.aiming; }
       if (!GW || !GW.gun) P.aiming = false;
-      // الكاميرا ثابتة ورا الشخصية: يمين وشمال بيلفّوا الاتنين مع بعض، وقدام وورا بيمشّوا
-      // (وإنت منشّن بس: يمين وشمال بيمشّوك على جنب)
-      var turnMode = !P.aiming && !G.settings.fp;
-      if (turnMode && Math.abs(mv.x) > 0.12 && !P.dead()) camYaw -= mv.x * (I.run ? 2.4 : 2.1) * dt;
-      var mx2 = turnMode ? 0 : mv.x, my2 = turnMode && Math.abs(mv.x) > 0.12 && Math.abs(mv.y) < 0.25 ? 0 : mv.y;
+      var mx2 = mv.x, my2 = mv.y;
       var fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
       var dx = fx * -my2 + rx * mx2, dz = fz * -my2 + rz * mx2, l = Math.sqrt(dx * dx + dz * dz);
-      P.back = turnMode && my2 > 0.15;
+      P.back = false;
       // زي فورت نايت: ماسك سلاح نار = الشخصية باصة مكان الكاميرا
       var gunUp = GW && GW.gun;
       // الشخصية جسمها باصص مكان ما الكاميرا باصة على طول (زي فورت نايت)
       if (camTurn != null) { camYaw = G.angLerp(camYaw, camTurn, Math.min(1, dt * 14)); if (Math.abs(Math.atan2(Math.sin(camTurn - camYaw), Math.cos(camTurn - camYaw))) < 0.05) camTurn = null; }
-      if (!P.sit && !P.dead()) P.yaw = camYaw;
+      // الشخصية جسمها باصص مكان ما الكاميرا باصة (زي فورت نايت)
+      if (P.aiming || G.settings.fp) P.yaw = camYaw; else if (!P.sit && !P.dead()) P.yaw = G.angLerp(P.yaw, camYaw, Math.min(1, dt * (gunUp ? 16 : 10)));
       if (l > 0.15) {
         var sp = (P.aiming ? 2.2 : P.back ? 2.4 : I.run ? 6.5 : 3.3) * Math.min(1, l);
         if (false) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
