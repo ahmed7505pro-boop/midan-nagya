@@ -290,7 +290,10 @@
   var SIGNS = [['بقالة الأمانة', '#1f6f3a', '#fff'], ['صيدلية الشفا', '#0f7a6a', '#fff'], ['حلاق الأسطى', '#b3261e', '#fff'], ['موبايلات النور', '#1f4fa0', '#ffd23a'],
     ['عصير قصب', '#2f8f2e', '#fff6c0'], ['مكوجي الأمل', '#6b3fa0', '#fff'], ['كشري التحرير', '#c8442e', '#ffe9a8'], ['مخبز بلدي', '#8a5a2b', '#fff'],
     ['أدوات منزلية', '#e0a020', '#2a1a10'], ['كاوتش وبنشر', '#333333', '#ffcc29'], ['جزارة الحاج', '#8b1a1a', '#fff'], ['كبدة وسجق', '#d35400', '#fff'],
-    ['ستوديو الأفراح', '#c2185b', '#fff'], ['خردوات', '#5d4037', '#ffe0b2'], ['عطارة', '#2e5e4e', '#f5e6a8'], ['فول وطعمية', '#f2c12e', '#7a1f12']];
+    ['ستوديو الأفراح', '#c2185b', '#fff'], ['خردوات', '#5d4037', '#ffe0b2'], ['عطارة', '#2e5e4e', '#f5e6a8'], ['فول وطعمية', '#f2c12e', '#7a1f12'],
+    // إعلانات (للوحات الإعلانات اللي في الشوارع)
+    ['شقق للبيع بالتقسيط', '#ffffff', '#c8102e'], ['دروس خصوصية', '#1e3a8a', '#fff'], ['مكرونة الهنا', '#f59e0b', '#7a1f12'], ['شاي الوزة', '#14532d', '#fde68a'],
+    ['منظفات نضيف', '#0ea5e9', '#fff'], ['دهانات الصفا', '#7c3aed', '#fff'], ['مدرسة السواقة', '#111827', '#facc15'], ['صيانة تكييفات', '#e0f2fe', '#0c4a6e']];
   function signAtlas() {
     var c = document.createElement('canvas'); c.width = 512; c.height = 128 * SIGNS.length; var x = c.getContext('2d');
     SIGNS.forEach(function (s, i) {
@@ -368,6 +371,7 @@
       // عشة حمام أحيانًا
       if (Math.random() < 0.12) { var pp2 = L(G.rand(-w / 4, w / 4), G.rand(-d / 4, d / 4)); add(BOX, '#7a5a3a', pp2[0], top + 1.3, pp2[1], ry, 1.6, 1.6, 1.4); add(BOX, '#5a3c2c', pp2[0], top + 2.2, pp2[1], ry, 1.9, 0.12, 1.7); }
     }
+    if (!opt.plain && W.roofs) W.roofs.push({ x: cx, z: cz, ry: ry, w: w, d: d, top: top + 0.5, brick: brick });
   }
   W.building = building;
 
@@ -434,7 +438,7 @@
   }
   W.shop = shop;
 
-  W.places = {}; W.reserved = []; W.outSeats = []; W.houses = [];
+  W.places = {}; W.reserved = []; W.outSeats = []; W.houses = []; W.roofs = [];
   function reserveF(f, lx0, lx1, lz0, lz1) { var p = f.P((lx0 + lx1) / 2, (lz0 + lz1) / 2); W.reserved.push({ x: p.x, z: p.z, hw: Math.abs(lx1 - lx0) / 2 + 0.5, hd: Math.abs(lz1 - lz0) / 2 + 0.5, c: Math.cos(f.yaw), s: Math.sin(f.yaw) }); }
   function inReserved(x, z) {
     for (var i = 0; i < W.reserved.length; i++) { var o = W.reserved[i], dx = x - o.x, dz = z - o.z, lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c; if (Math.abs(lx) < o.hw && Math.abs(lz) < o.hd) return true; }
@@ -927,6 +931,111 @@
     add(CYL6, '#333', a.x, y, a.z, ang, 0.015, span, 0.015, Math.PI / 2, 0);
     for (var i = 1; i < n; i++) { var t = -span / 2 + i * span / n, sag = Math.sin(i / n * Math.PI) * 0.35; add(FLAG, cols[i % cols.length], a.x + nx * t, y - 0.2 - sag, a.z + nz * t, ang, 1, 1, 0.25); }
   }
+  // ================= حاجات كتير في الشوارع (Props) =================
+  var SPHL = new THREE.SphereGeometry(0.5, 5, 3), CYL4 = new THREE.CylinderGeometry(0.5, 0.5, 1, 5);
+  var PCOL = ['#c8442e', '#2f5fa7', '#2f8f5e', '#f2c12e', '#e07b39', '#7a2d5a', '#e8e8e8', '#333'];
+  var PR = {
+    crate: function (f, x, z) { var r = G.rand(-0.4, 0.4); f.add(BOX, G.pick(['#9a6b3e', '#8a5a33', '#a87a48']), x, 0.3, z, r, 0.62, 0.6, 0.62); f.add(BOX, '#6b4423', x, 0.3, z, r, 0.66, 0.08, 0.66); if (Math.random() < 0.4) f.add(BOX, '#a87a48', x + 0.05, 0.85, z, r + 0.3, 0.5, 0.5, 0.5); },
+    plastic: function (f, x, z) { var c = G.pick(['#c8442e', '#2f5fa7', '#2f8f5e', '#f2c12e']), n = 1 + Math.floor(Math.random() * 3), r = G.rand(-0.3, 0.3); for (var i = 0; i < n; i++) { f.add(BOX, c, x, 0.17 + i * 0.32, z, r, 0.6, 0.3, 0.42); f.add(BOX, '#00000055' === c ? c : '#222', x, 0.24 + i * 0.32, z, r, 0.2, 0.06, 0.44); } },
+    veg: function (f, x, z) { f.add(BOX, '#8a5a33', x, 0.25, z, 0, 0.7, 0.45, 0.5); f.add(SPHL, G.pick(['#e8762c', '#d9302a', '#6fae2f', '#f2c12e', '#7b3fa0']), x, 0.5, z, 0, 0.62, 0.22, 0.42); },
+    bags: function (f, x, z) { var n = 2 + Math.floor(Math.random() * 3); for (var i = 0; i < n; i++) f.add(SPHL, G.pick(['#1b1b1b', '#262626', '#2a3a5a', '#3a3a3a']), x + G.rand(-0.45, 0.45), 0.22, z + G.rand(-0.35, 0.35), Math.random() * 3, G.rand(0.45, 0.65), G.rand(0.4, 0.55), G.rand(0.45, 0.65)); },
+    jerry: function (f, x, z) { var n = 1 + Math.floor(Math.random() * 3); for (var i = 0; i < n; i++) { var c = G.pick(['#f2c12e', '#2f5fa7', '#2f8f5e', '#e8e8e8', '#c8442e']), xx = x + i * 0.34 - 0.3; f.add(BOX, c, xx, 0.24, z, 0, 0.3, 0.46, 0.2); f.add(BOX, c, xx, 0.52, z, 0, 0.1, 0.1, 0.06); } },
+    barrel: function (f, x, z) { var n = 1 + Math.floor(Math.random() * 2); for (var i = 0; i < n; i++) { var xx = x + i * 0.65, c = G.pick(['#2f5fa7', '#8a3b1f', '#3a5f3a', '#555']); f.add(CYL, c, xx, 0.45, z, 0, 0.58, 0.9, 0.58); f.add(CYL4, '#222', xx, 0.9, z, 0, 0.6, 0.04, 0.6); } },
+    chairs: function (f, x, z) { var c = G.pick(['#e9eef0', '#c8442e', '#2f5fa7', '#2f8f5e']); f.add(BOX, c, x, 0.7, z, 0, 0.7, 0.04, 0.7); f.add(CYL4, c, x, 0.35, z, 0, 0.08, 0.7, 0.08);
+      [-0.6, 0.6].forEach(function (dx) { var r = dx < 0 ? Math.PI / 2 : -Math.PI / 2; f.add(BOX, c, x + dx, 0.42, z, 0, 0.42, 0.05, 0.42); f.add(BOX, c, x + dx + (dx < 0 ? -0.2 : 0.2), 0.68, z, 0, 0.04, 0.45, 0.42); [[-.17, -.17], [.17, -.17], [-.17, .17], [.17, .17]].forEach(function (q) { f.add(CYL4, c, x + dx + q[0], 0.21, z + q[1], 0, 0.035, 0.42, 0.035); }); }); },
+    cooler: function (f, x, z) { f.add(BOX, '#f0f0f0', x, 0.5, z, 0, 0.42, 1.0, 0.4); f.add(CYL, '#6ec1f0', x, 1.2, z, 0, 0.3, 0.42, 0.3); f.add(BOX, '#333', x, 0.6, z + 0.21, 0, 0.12, 0.08, 0.04); f.box(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 'prop'); },
+    fridge: function (f, x, z) { var c = G.pick(['#c8102e', '#1e40af', '#0f766e']); f.add(BOX, c, x, 0.85, z, 0, 0.7, 1.7, 0.6); f.add(BOX, '#a5d8f3', x, 0.95, z + 0.31, 0, 0.55, 1.2, 0.02); f.add(BOX, '#fff', x, 1.62, z + 0.31, 0, 0.6, 0.14, 0.02); for (var i = 0; i < 3; i++) f.add(BOX, G.pick(PCOL), x, 0.55 + i * 0.35, z + 0.2, 0, 0.5, 0.12, 0.15); f.box(x - 0.36, x + 0.36, z - 0.31, z + 0.31, 'prop'); },
+    display: function (f, x, z) { f.add(BOX, '#7a5a3a', x, 0.7, z, 0, 1.4, 0.06, 0.7); [[-0.6, -0.28], [0.6, -0.28], [-0.6, 0.28], [0.6, 0.28]].forEach(function (q) { f.add(BOX, '#5a3c2c', x + q[0], 0.35, z + q[1], 0, 0.05, 0.7, 0.05); }); for (var i = 0; i < 5; i++) f.add(BOX, G.pick(PCOL), x - 0.55 + i * 0.27, 0.82, z + G.rand(-0.2, 0.2), G.rand(-0.3, 0.3), 0.22, G.rand(0.1, 0.25), 0.22); f.box(x - 0.72, x + 0.72, z - 0.37, z + 0.37, 'prop'); },
+    planter: function (f, x, z) { f.add(BOX, G.pick(['#9a5b3c', '#c8b89a', '#6b6b6b']), x, 0.25, z, 0, 0.55, 0.5, 0.55); f.add(SPHL, G.pick(['#4e8f3a', '#3f7f30', '#5d9a40']), x, 0.75, z, 0, 0.8, 0.75, 0.8); if (Math.random() < 0.3) f.add(SPHL, '#e8443a', x + 0.15, 1.05, z, 0, 0.15, 0.15, 0.15); },
+    sapling: function (f, x, z) { f.add(CYL4, '#6b4a2f', x, 0.8, z, 0, 0.12, 1.6, 0.12); f.add(SPHL, G.pick(['#4e8f3a', '#5d9a40']), x, 1.9, z, 0, 1.3, 1.2, 1.3); f.add(BOX, '#8d8d8d', x, 0.1, z, 0, 0.8, 0.2, 0.8); },
+    moto: function (f, x, z, ry) { var c = G.pick(['#c8102e', '#111', '#1e40af', '#e8e8e8', '#0f766e']); f.add(CYL4, '#151515', x, 0.3, z - 0.55, 0, 0.6, 0.1, 0.6, 0, Math.PI / 2); f.add(CYL4, '#151515', x, 0.3, z + 0.55, 0, 0.6, 0.1, 0.6, 0, Math.PI / 2);
+      f.add(BOX, c, x, 0.55, z, 0, 0.22, 0.3, 0.9); f.add(BOX, '#222', x, 0.75, z - 0.15, 0, 0.24, 0.1, 0.55); f.add(BOX, '#888', x, 0.95, z + 0.45, 0, 0.6, 0.04, 0.04); f.add(BOX, c, x, 0.7, z + 0.5, 0, 0.2, 0.3, 0.12); },
+    car: function (f, x, z) { var c = G.pick(['#e8e8e8', '#c8102e', '#1f2937', '#9ca3af', '#1e40af', '#f2c12e', '#14532d', '#7c2d12', '#e5d3b3']);
+      f.add(BOX, c, x, 0.6, z, 0, 1.75, 0.6, 4.1); f.add(BOX, c, x, 1.12, z - 0.25, 0, 1.6, 0.5, 2.1); f.add(BOX, '#26323b', x, 1.12, z - 0.25, 0, 1.62, 0.4, 1.9);
+      f.add(BOX, '#fff6c0', x - 0.6, 0.65, z + 2.06, 0, 0.3, 0.14, 0.02); f.add(BOX, '#fff6c0', x + 0.6, 0.65, z + 2.06, 0, 0.3, 0.14, 0.02); f.add(BOX, '#b91c1c', x - 0.6, 0.7, z - 2.06, 0, 0.3, 0.12, 0.02); f.add(BOX, '#b91c1c', x + 0.6, 0.7, z - 2.06, 0, 0.3, 0.12, 0.02);
+      [[-0.85, 1.3], [0.85, 1.3], [-0.85, -1.3], [0.85, -1.3]].forEach(function (q) { f.add(CYL6, '#151515', x + q[0], 0.32, z + q[1], 0, 0.64, 0.26, 0.64, 0, Math.PI / 2); });
+      f.box(x - 0.9, x + 0.9, z - 2.1, z + 2.1, 'prop'); },
+    cart: function (f, x, z) { var c = G.pick(['#2f8f5e', '#c8442e', '#2f5fa7', '#f2c12e']); f.add(BOX, c, x, 0.85, z, 0, 1.6, 0.6, 0.9); f.add(BOX, '#e8e2cf', x, 1.2, z, 0, 1.6, 0.1, 0.9);
+      f.add(CYL6, '#222', x - 0.5, 0.35, z + 0.5, 0, 0.7, 0.08, 0.7, 0, Math.PI / 2); f.add(CYL6, '#222', x - 0.5, 0.35, z - 0.5, 0, 0.7, 0.08, 0.7, 0, Math.PI / 2);
+      f.add(CYL4, '#777', x + 0.3, 1.8, z, 0, 0.04, 1.2, 0.04); f.add(CONE, G.pick(['#c8442e', '#f2c12e', '#2f5fa7', '#fff']), x + 0.3, 2.55, z, 0, 2.1, 0.5, 2.1);
+      for (var i = 0; i < 4; i++) f.add(SPHL, G.pick(['#e8762c', '#d9302a', '#6fae2f', '#f2c12e', '#8a5a33']), x - 0.55 + i * 0.36, 1.33, z, 0, 0.32, 0.18, 0.5);
+      f.box(x - 0.85, x + 0.85, z - 0.5, z + 0.5, 'prop'); },
+    tires: function (f, x, z) { var n = 2 + Math.floor(Math.random() * 4); for (var i = 0; i < n; i++) f.add(CYL6, '#1a1a1a', x + G.rand(-0.05, 0.05), 0.13 + i * 0.25, z, Math.random(), 0.75, 0.24, 0.75); if (Math.random() < 0.6) f.add(CYL6, '#222', x + 0.7, 0.38, z, 0, 0.75, 0.24, 0.75, Math.PI / 2 - 0.25, 0); },
+    parts: function (f, x, z) { PR.tires(f, x, z); f.add(BOX, '#6b7280', x + 0.9, 0.12, z + 0.3, 0.4, 0.6, 0.24, 0.4); f.add(CYL6, '#4b5563', x - 0.8, 0.2, z + 0.2, 0, 0.4, 0.4, 0.4, Math.PI / 2, 0); f.add(BOX, '#991b1b', x + 0.2, 0.45, z - 0.5, 0, 0.6, 0.9, 0.4); f.add(BOX, '#57534e', x - 0.3, 0.06, z + 0.6, 0.7, 1.0, 0.06, 0.12); }
+  };
+  function freeSpot(x, z, pad) { return Math.abs(x) < 193 && Math.abs(z) < 193 && !W.inside(x, z, pad) && W.roadAt(x, z).d > 0.2 && !inReserved(x, z) && spaced(x, z, pad + 0.3); }
+  var pgrid = {};
+  function spaced(x, z, r) { var gx = Math.floor(x / 4), gz = Math.floor(z / 4); for (var i = -1; i <= 1; i++) for (var j = -1; j <= 1; j++) { var a = pgrid[(gx + i) + ',' + (gz + j)]; if (a) for (var k = 0; k < a.length; k++) { var q = a[k]; if ((q[0] - x) * (q[0] - x) + (q[1] - z) * (q[1] - z) < (r + q[2]) * (r + q[2])) return false; } } return true; }
+  function mark(x, z, r) { var key = Math.floor(x / 4) + ',' + Math.floor(z / 4); (pgrid[key] || (pgrid[key] = [])).push([x, z, r]); }
+  function pickW(list) { var t = 0, i; for (i = 0; i < list.length; i++) t += list[i][1]; var r = Math.random() * t; for (i = 0; i < list.length; i++) { r -= list[i][1]; if (r <= 0) return list[i][0]; } return list[0][0]; }
+  function place(kind, x, z, ry, rad) { var f = new Frame({ x: x, z: z, ry: ry }); PR[kind](f, 0, 0, 0); mark(x, z, rad); }
+  function props() {
+    // سيب مكان قدام الأبواب والكراسي والبياعين
+    W.houses.forEach(function (h) { mark(h.x, h.z, 2.6); });
+    (W.seats || []).forEach(function (q) { mark(q.x, q.z, 0.9); });
+    (W.vendors || []).forEach(function (q) { if (q.x != null) mark(q.x, q.z, 2); });
+    (W.alleySpots || []).forEach(function (q) { mark(q.x, q.z, 1.5); });
+    (W.kidSpots || []).forEach(function (q) { if (q.x != null) mark(q.x, q.z, 3); });
+    var SIDE = [['crate', 14], ['plastic', 10], ['veg', 4], ['bags', 12], ['jerry', 6], ['barrel', 6], ['planter', 10], ['sapling', 4], ['moto', 9], ['cooler', 3], ['chairs', 4], ['tires', 2]];
+    var ALLEY = [['crate', 10], ['plastic', 8], ['bags', 14], ['jerry', 8], ['barrel', 6], ['planter', 8], ['moto', 8], ['tires', 2]];
+    W.roads.forEach(function (r) {
+      var alley = r.type === 'alley', s, side, i, p, nx, nz, x, z, ry, off;
+      function at(sv) { i = 0; while (i < r.smp.length - 1 && r.smp[i + 1].s < sv) i++; p = r.smp[i]; }
+      // على الرصيف وجنب الحيطان
+      for (s = 4; s < r.len - 4; s += alley ? G.rand(2.6, 5) : G.rand(2.2, 4.2)) {
+        at(s); side = Math.random() < 0.5 ? -1 : 1; nx = p.tz * side; nz = -p.tx * side;
+        off = alley ? r.w / 2 - 0.5 : r.w / 2 + G.rand(0.45, 1.6); x = p.x + nx * off; z = p.z + nz * off; ry = Math.atan2(-nx, -nz);
+        var k = pickW(alley ? ALLEY : SIDE), rad = k === 'moto' ? 0.7 : k === 'chairs' ? 1 : 0.55;
+        if (alley ? (Math.abs(x) < 193 && Math.abs(z) < 193 && !W.inside(x, z, 0.1) && !inReserved(x, z) && spaced(x, z, rad)) : freeSpot(x, z, rad)) place(k, x, z, k === 'moto' ? ry + G.rand(-0.4, 0.4) : ry, rad);
+      }
+      // عربيات مركونة نصها على الرصيف
+      if (!alley) for (s = 14; s < r.len - 14; s += G.rand(12, 26)) {
+        if (Math.random() < 0.35) continue;
+        at(s); side = Math.random() < 0.5 ? -1 : 1; nx = p.tz * side; nz = -p.tx * side; off = r.w / 2 + 1.0;
+        x = p.x + nx * off; z = p.z + nz * off; var ra = W.roadAt(x, z);
+        if (ra.r !== r || W.inside(x, z, 1.2) || inReserved(x, z) || !spaced(x, z, 2.3) || Math.abs(x) > 190 || Math.abs(z) > 190) continue;
+        var cf = new Frame({ x: x, z: z, ry: Math.atan2(p.tx, p.tz) + (Math.random() < 0.5 ? Math.PI : 0) }); PR.car(cf, 0, 0); mark(x, z, 2.3);
+      }
+      // أعمدة كهربا وسلك بينهم
+      if (!alley) { var prev = null, ps = 20; side = Math.round(r.len) % 2 ? 1 : -1;
+        for (s = 8; s < r.len - 8; s += 18) { at(s); nx = p.tz * side; nz = -p.tx * side; x = p.x + nx * (r.w / 2 + 0.3); z = p.z + nz * (r.w / 2 + 0.3);
+          if (!freeSpot(x, z, 0.3)) { prev = null; continue; }
+          add(CYL6, '#9a958c', x, 3.6, z, 0, 0.22, 7.2, 0.22); add(BOX, '#6b665e', x, 6.9, z, Math.atan2(p.tx, p.tz), 1.4, 0.1, 0.1); W.circles.push({ x: x, z: z, r: 0.18 }); mark(x, z, 0.4);
+          if (prev) { var dx = x - prev[0], dz = z - prev[1], L = Math.sqrt(dx * dx + dz * dz); if (L < 26) [-0.55, 0.55].forEach(function (o) { var ox = p.tz * o, oz = -p.tx * o; add(CYL6, '#1a1a1a', (x + prev[0]) / 2 + ox, 6.75, (z + prev[1]) / 2 + oz, Math.atan2(dx, dz), 0.025, L, 0.025, Math.PI / 2, 0); }); }
+          prev = [x, z];
+        } }
+    });
+    // قدام المحلات: بضاعة معروضة، تلاجات، كراسي وترابيزات
+    W.outSeats.forEach(function (o) {
+      var f = o.f, xs = [-o.w / 2 + 0.9, o.w / 2 - 0.9];
+      xs.forEach(function (lx) {
+        var p = f.P(lx, 1.9); if (!spaced(p.x, p.z, 0.7) || W.inside(p.x, p.z, 0.3) || W.roadAt(p.x, p.z).d < 0.2) return;
+        var k = pickW([['display', 4], ['fridge', 3], ['plastic', 3], ['veg', 3], ['chairs', 3], ['cooler', 2], ['parts', 1]]);
+        place(k, p.x, p.z, f.yaw, 0.8);
+      });
+    });
+    // الأماكن الفاضية: كراكيب، عربيات بيع، لوحات إعلانات، شجر
+    for (var gx = -188; gx <= 188; gx += 7) for (var gz = -188; gz <= 188; gz += 7) {
+      var x = gx + G.rand(-2.5, 2.5), z = gz + G.rand(-2.5, 2.5), rd = W.roadAt(x, z);
+      if (rd.d < 1.2 || rd.d > 30 || Math.random() < 0.35 || !freeSpot(x, z, 1.4)) continue;
+      var face = rd.r ? Math.atan2(rd.x - x, rd.z - z) : Math.random() * 6.28, k = pickW([['junk', 6], ['cart', 2], ['bill', rd.d < 9 ? 2 : 0.3], ['sapling', 4], ['planter', 2], ['barrel', 2], ['car', rd.d < 10 ? 1.5 : 0.5], ['parts', 1.5], ['chairs', 1], ['bags', 2]]);
+      if (k === 'junk') { var jf = new Frame({ x: x, z: z, ry: face }); PR.crate(jf, -0.5, 0); PR.bags(jf, 0.6, 0.3); if (Math.random() < 0.5) PR.plastic(jf, 0.1, -0.7); if (Math.random() < 0.4) PR.jerry(jf, 0.4, 0.8); mark(x, z, 1.4); }
+      else if (k === 'bill') { var bf = new Frame({ x: x, z: z, ry: face }); bf.add(CYL6, '#555', -1.6, 2.4, 0, 0, 0.16, 4.8, 0.16); bf.add(CYL6, '#555', 1.6, 2.4, 0, 0, 0.16, 4.8, 0.16); bf.add(BOX, '#333', 0, 4.15, -0.04, 0, 4.4, 1.25, 0.08); signAt(x, z, face, 0, 4.15, 0.01, 4.2, 16 + Math.floor(Math.random() * 8)); bf.box(-1.7, 1.7, -0.15, 0.15, 'prop'); mark(x, z, 2.2); }
+      else if (k === 'car') place('car', x, z, face + Math.PI / 2 + G.rand(-0.3, 0.3), 2.3);
+      else place(k, x, z, face, 1.2);
+    }
+    // فوق الأسطح: كراتين وكراكيب وأصص وحبال غسيل
+    W.roofs.forEach(function (o) {
+      var n = Math.floor(Math.random() * 4), c = Math.cos(o.ry), sn = Math.sin(o.ry);
+      for (var i = 0; i < n; i++) {
+        var lx = G.rand(-o.w / 2 + 1, o.w / 2 - 1), lz = G.rand(-o.d / 2 + 1, o.d / 2 - 1), x = o.x + lx * c + lz * sn, z = o.z - lx * sn + lz * c, k = Math.random(), f = new Frame({ x: x, z: z, ry: o.ry + G.rand(-0.5, 0.5) }), y = o.top - 0.25;
+        var g0 = f.add; f.add = function (geo, hex, a, b, cc, d, e, ff, gg, h, ii) { return g0.call(f, geo, hex, a, b + y, cc, d, e, ff, gg, h, ii); };
+        if (k < 0.3) PR.crate(f, 0, 0); else if (k < 0.45) PR.plastic(f, 0, 0); else if (k < 0.6) PR.planter(f, 0, 0); else if (k < 0.7) PR.jerry(f, 0, 0); else if (k < 0.8) PR.bags(f, 0, 0);
+        else if (k < 0.9) { f.add(BOX, G.pick(['#6b3a2a', '#3a4a6b', '#5a5a5a']), 0, 0.3, 0, 0, 1.8, 0.45, 0.8); f.add(BOX, '#5a3a2a', 0, 0.7, -0.35, 0, 1.8, 0.5, 0.15); }
+        else { f.add(CYL6, '#555', -1.2, 0.8, 0, 0, 0.05, 1.6, 0.05); f.add(CYL6, '#555', 1.2, 0.8, 0, 0, 0.05, 1.6, 0.05); f.add(BOX, '#333', 0, 1.55, 0, 0, 2.4, 0.02, 0.02); for (var q = 0; q < 4; q++) f.add(BOX, G.pick(PCOL), -0.9 + q * 0.6, 1.25, 0, 0, 0.45, G.rand(0.4, 0.6), 0.03); }
+      }
+    });
+  }
   // مباني بعيدة حوالين الماب (تشوفها ومتعرفش توصلها)
   function skyline() {
     var R0 = 204;
@@ -987,7 +1096,7 @@
     W.flatMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     var at = signAtlas(); W.signMat = new THREE.MeshLambertMaterial({ map: at, vertexColors: true, emissive: 0xffffff, emissiveMap: at, emissiveIntensity: 0 });
     add(BOX, '#bba57f', 0, -0.06, 0, 0, 560, 0.1, 560);
-    buildRoads(); drawRoads(); landmarks(); fillRoads(); outdoorSeats(); streetLife(); skyline(); interior();
+    buildRoads(); drawRoads(); landmarks(); fillRoads(); outdoorSeats(); streetLife(); skyline(); interior(); props();
     flush(scene);
     W.buildMini();
   }
