@@ -15,8 +15,10 @@
       var g = p.g, c = g.attributes.position.count; tmpC.set(p.c);
       pos.set(g.attributes.position.array, vo * 3); nor.set(g.attributes.normal.array, vo * 3);
       for (var i = 0; i < c; i++) {
-        col[(vo + i) * 3] = tmpC.r; col[(vo + i) * 3 + 1] = tmpC.g; col[(vo + i) * 3 + 2] = tmpC.b;
-        if (si) {
+        if (p.vc) { col[(vo + i) * 3] = p.vc[i * 3]; col[(vo + i) * 3 + 1] = p.vc[i * 3 + 1]; col[(vo + i) * 3 + 2] = p.vc[i * 3 + 2]; }
+        else { col[(vo + i) * 3] = tmpC.r; col[(vo + i) * 3 + 1] = tmpC.g; col[(vo + i) * 3 + 2] = tmpC.b; }
+        if (si && p.vw) { var vw = p.vw[i]; for (var q0 = 0; q0 < 4; q0++) { si[(vo + i) * 4 + q0] = q0 < vw.length ? vw[q0][0] : 0; sw[(vo + i) * 4 + q0] = q0 < vw.length ? vw[q0][1] : 0; } }
+        else if (si) {
           // مزج الوزن عند المفاصل عشان الجسم ينحني متصل من غير فتحات
           var bones = [p.b], ws = [1], y = g.attributes.position.getY(i);
           (p.j || []).forEach(function (jn) { var d = Math.abs(y - jn[0]); if (d < jn[2]) { var w = 0.5 * (1 - d / jn[2]); bones.push(jn[1]); ws.push(w); ws[0] -= w; } });
@@ -52,8 +54,10 @@
     satoor: { name: 'ساطور', dmg: 36, range: 1.7, cd: 0.8, price: 600 },
     shakoosh: { name: 'شاكوش', dmg: 22, range: 1.5, cd: 0.5, price: 100 },
     saif: { name: 'سيف', dmg: 42, range: 2.3, cd: 0.85, price: 900 },
-    pistol: { name: 'مسدس', dmg: 34, range: 26, cd: 0.42, price: 1200, gun: true, cone: 0.93, ammo: 12, ammoPrice: 120 },
-    khartoush: { name: 'فرد خرطوش', dmg: 75, range: 11, cd: 1.0, price: 1800, gun: true, cone: 0.8, ammo: 6, ammoPrice: 150 }
+    pistol: { name: 'مسدس', dmg: 34, range: 26, cd: 0.42, price: 1200, gun: true, cone: 0.93, ammo: 12, ammoPrice: 120, mag: 12, reload: 1.2 },
+    khartoush: { name: 'فرد خرطوش', dmg: 75, range: 11, cd: 0.55, price: 1800, gun: true, cone: 0.8, ammo: 6, ammoPrice: 150, mag: 2, reload: 1.6 },
+    // الرشاش: للاعيبة بس (محدش من الحراسة أو العصابات بيمسكه)
+    ak: { name: 'رشاش AK', dmg: 24, range: 32, cd: 0.1, price: 7000, gun: true, cone: 0.95, ammo: 30, ammoPrice: 250, mag: 30, reload: 2.0, auto: true, playerOnly: true }
   };
   var wCache = {};
   A.weaponModel = function (type) {
@@ -69,6 +73,13 @@
       else if (type === 'saif') { p.push(P(CYL, '#3a2a1a', 0, 0, 0.04, 0.05, 0.2, 0.05, Math.PI / 2)); p.push(P(new THREE.BoxGeometry(1, 1, 1), '#c9a227', 0, 0, 0.15, 0.2, 0.04, 0.04)); p.push(P(taper([0.012, 0.05], [0.006, 0.02], 0.85, 4), '#e8e8e8', 0, 0, 0.6, 1, 1, 1, Math.PI / 2)); }
       else if (type === 'pistol') { p.push(P(new THREE.BoxGeometry(1, 1, 1), '#222', 0, -0.05, -0.01, 0.04, 0.12, 0.05, -0.25)); p.push(P(new THREE.BoxGeometry(1, 1, 1), '#2b2b2b', 0, 0.03, 0.07, 0.045, 0.06, 0.2)); }
       else if (type === 'khartoush') { p.push(P(new THREE.BoxGeometry(1, 1, 1), '#6b4a2f', 0, -0.03, -0.12, 0.05, 0.09, 0.32)); p.push(P(CYL, '#333', 0.015, 0.02, 0.32, 0.03, 0.6, 0.03, Math.PI / 2)); p.push(P(CYL, '#333', -0.015, 0.02, 0.32, 0.03, 0.6, 0.03, Math.PI / 2)); p.push(P(new THREE.BoxGeometry(1, 1, 1), '#6b4a2f', 0, -0.02, 0.2, 0.05, 0.05, 0.18)); }
+      else if (type === 'ak') {
+        var BX = new THREE.BoxGeometry(1, 1, 1);
+        p.push(P(BX, '#2a2a2a', 0, 0.03, 0.12, 0.05, 0.07, 0.42)); p.push(P(BX, '#7a4a26', 0, 0.0, -0.2, 0.045, 0.09, 0.26, 0.12)); p.push(P(BX, '#7a4a26', 0, 0.02, 0.38, 0.05, 0.05, 0.18));
+        p.push(P(CYL, '#1e1e1e', 0, 0.045, 0.6, 0.022, 0.36, 0.022, Math.PI / 2)); p.push(P(CYL, '#1e1e1e', 0, 0.075, 0.47, 0.018, 0.26, 0.018, Math.PI / 2));
+        p.push(P(BX, '#1e1e1e', 0, -0.07, 0.2, 0.035, 0.14, 0.06, -0.35)); p.push(P(BX, '#1e1e1e', 0, -0.15, 0.25, 0.035, 0.1, 0.06, -0.7)); p.push(P(BX, '#2a2a2a', 0, -0.06, 0.02, 0.035, 0.1, 0.04, -0.25));
+        p.push(P(BX, '#1e1e1e', 0, 0.09, 0.74, 0.012, 0.04, 0.012));
+      }
       wCache[type] = p.length ? bake(p) : null;
     }
     if (!wCache[type]) return null;
@@ -134,7 +145,31 @@
       return [r[0], r[1] * sx, r[2] * sz, fz];
     });
   }
-  function L(p, c, bone, rings, x, sides, j) { sides = Math.max(9, Math.round((sides || 8) * 1.5)); var g = loft(bone === 2 || bone === 7 ? rings : bodyRings(rings, bone), sides); if (x) g.translate(x, 0, 0); p.push({ g: g, c: c, b: bone, j: j }); }
+  function L(p, c, bone, rings, x, sides, j) { var g = loft(bone === 2 || bone === 7 ? rings : bodyRings(rings, bone), sides); if (x) g.translate(x, 0, 0); p.push({ g: g, c: c, b: bone, j: j }); }
+  // ===== جسم قطعة واحدة: حلقات متصلة من أول القطعة لآخرها، والوزن بيتوزع على العضم حسب الارتفاع =====
+  // ring: [y, نص العرض, نص العمق, لقدام, لون]. لما اللون يتغير بنكرر الحلقة عشان الحد يبقى واضح
+  // Z: { b: [عضم من تحت لفوق], cut: [حدود], band: [مدى المزج] }
+  function cloft(p, rings, sides, Z, x, scaleFn) {
+    var rr = [];
+    rings.forEach(function (r, i) { var sc = scaleFn ? scaleFn(r[0]) : [1, 1]; var q = [r[0], r[1] * sc[0], r[2] * sc[1], r[3] || 0, r[4]]; if (i && rings[i - 1][4] !== r[4]) rr.push([q[0], q[1], q[2], q[3], r[4], true]); rr.push(q); });
+    // الحلقة المكررة بتاخد لون الحلقة الجديدة؛ الحلقة اللي قبلها بلونها القديم
+    var fixed = [];
+    rr.forEach(function (q, i) { if (q[5]) { var prev = fixed[fixed.length - 1]; fixed.push([prev[0], prev[1], prev[2], prev[3], q[4]]); } else fixed.push(q); });
+    var g = loft(fixed.map(function (q) { return [q[0], q[1], q[2], q[3]]; }), sides);
+    if (x) g.translate(x, 0, 0);
+    var n = g.attributes.position.count, vc = new Float32Array(n * 3), vw = [], pa = g.attributes.position;
+    for (var i = 0; i < n; i++) {
+      var ri = Math.min(Math.floor(i / sides), fixed.length - 1); if (i >= fixed.length * sides) ri = i === fixed.length * sides ? 0 : fixed.length - 1;
+      tmpC.set(fixed[ri][4]); vc[i * 3] = tmpC.r; vc[i * 3 + 1] = tmpC.g; vc[i * 3 + 2] = tmpC.b;
+      var y = pa.getY(i), k = 0; while (k < Z.cut.length && y > Z.cut[k]) k++;
+      var w = [[Z.b[k], 1]];
+      // قريب من الحد اللي تحت أو اللي فوق: نمزج مع العضمة اللي جنبها
+      if (k > 0) { var d0 = y - Z.cut[k - 1], bd0 = Z.band[k - 1]; if (d0 < bd0) { var t0 = 0.5 * (1 - d0 / bd0); w = [[Z.b[k], 1 - t0], [Z.b[k - 1], t0]]; } }
+      if (k < Z.cut.length) { var d1 = Z.cut[k] - y, bd1 = Z.band[k]; if (d1 < bd1) { var t1 = 0.5 * (1 - d1 / bd1); w[0][1] -= t1; w.push([Z.b[k + 1], t1]); } }
+      vw.push(w);
+    }
+    p.push({ g: g, c: '#fff', b: Z.b[0], vc: vc, vw: vw });
+  }
   function geoFor(o) {
     var key = JSON.stringify(o);
     if (gCache[key]) return gCache[key];
@@ -142,15 +177,17 @@
     CB = BODY[o.body] || BODY.normal;
     // مفاصل: [ارتفاع المفصل، العضمة التانية، مدى المزج]
     var WAIST = [1.04, 1, 0.07], NECK = [1.555, 1, 0.05];
-    // الحوض (لابس زي الشورت في الصورة) — متصل بالصدر وبالفخاد
-    L(p, pa, 0, [[0.8, 0.07, 0.07], [0.84, 0.16, 0.105], [0.9, 0.195, 0.122], [0.97, 0.198, 0.124], [1.03, 0.178, 0.116], [1.08, 0.165, 0.11]], 0, 8, [[1.04, 1, 0.06]]);
-    // الجذع: وسط ضيق، صدر عريض بارز، كتاف مايلة لحد الدراع
-    L(p, sh, 1, [[1.0, 0.172, 0.114], [1.09, 0.165, 0.11], [1.2, 0.182, 0.122, 0.01], [1.3, 0.205, 0.134, 0.022], [1.39, 0.226, 0.132, 0.016], [1.46, 0.248, 0.118, 0.006], [1.505, 0.236, 0.1], [1.54, 0.17, 0.08], [1.565, 0.09, 0.066], [1.58, 0.065, 0.06]], 0, 8, [[1.03, 0, 0.06]]);
-    L(p, '#211c18', 0, [[0.995, 0.176, 0.12], [1.04, 0.178, 0.122]], 0, 8); // حزام
-    if (o.vest) L(p, o.vest, 1, [[1.04, 0.174, 0.118], [1.2, 0.19, 0.13, 0.01], [1.3, 0.218, 0.145, 0.026], [1.4, 0.242, 0.142, 0.016]], 0, 8, [[1.04, 0, 0.06]]);
-    // الرقبة والراس
-    L(p, sk, 2, [[1.52, 0.06, 0.058], [1.6, 0.054, 0.056, 0.006], [1.64, 0.05, 0.054, 0.012]], 0, 6, [NECK]);
-    L(p, sk, 2, [[1.6, 0.046, 0.05, 0.042], [1.635, 0.074, 0.085, 0.03], [1.69, 0.092, 0.107, 0.015], [1.76, 0.098, 0.113, 0.004], [1.83, 0.094, 0.108, -0.004], [1.89, 0.07, 0.083, -0.01], [1.93, 0.024, 0.033, -0.012]]);
+    // الجسم كله قطعة واحدة: من بين الرجلين لحد أعلى الراس (بنطلون ← حزام ← قميص ← رقبة ← راس)
+    var torso = [[0.8, 0.07, 0.07, 0, pa], [0.84, 0.16, 0.105, 0, pa], [0.9, 0.195, 0.122, 0, pa], [0.97, 0.198, 0.124, 0, pa], [1.0, 0.19, 0.122, 0, '#211c18'], [1.045, 0.18, 0.12, 0, sh],
+      [1.09, 0.168, 0.112, 0, sh], [1.2, 0.182, 0.122, 0.01, sh], [1.3, 0.205, 0.134, 0.022, sh], [1.39, 0.226, 0.132, 0.016, sh], [1.46, 0.255, 0.12, 0.006, sh], [1.5, 0.272, 0.106, 0, sh], [1.535, 0.225, 0.086, 0, sh], [1.558, 0.13, 0.07, 0, sh], [1.565, 0.075, 0.066, 0, sh],
+      [1.566, 0.062, 0.06, 0.004, sk], [1.6, 0.055, 0.056, 0.008, sk], [1.625, 0.062, 0.072, 0.03, sk], [1.645, 0.076, 0.088, 0.03, sk], [1.69, 0.092, 0.107, 0.015, sk], [1.76, 0.098, 0.113, 0.004, sk], [1.83, 0.094, 0.108, -0.004, sk], [1.89, 0.07, 0.083, -0.01, sk], [1.93, 0.024, 0.033, -0.012, sk]];
+    cloft(p, torso, 9, { b: [0, 1, 2], cut: [1.045, 1.575], band: [0.07, 0.04] }, 0, function (y) {
+      if (y > 1.565) return [1, 1];
+      if (y < 1.045) return CB.hip;
+      var w = G.clamp((y - 1.18) / 0.15, 0, 1), sx = G.lerp(CB.waist[0], CB.chest[0], w), sz = G.lerp(CB.waist[1], CB.chest[1], w);
+      if (y > 1.53) { sx = Math.min(sx, 1.15); sz = Math.min(sz, 1.15); } return [sx, sz];
+    });
+    if (o.vest) L(p, o.vest, 1, [[1.05, 0.176, 0.12], [1.2, 0.19, 0.13, 0.01], [1.3, 0.218, 0.145, 0.026], [1.4, 0.242, 0.142, 0.016]], 0, 6, [[1.05, 0, 0.06]]);
     var hs = o.hairStyle || 'short';
     if (hs === 'short' || hs === 'side') {
       L(p, hr, 2, [[1.79, 0.102, 0.115, -0.01], [1.85, 0.096, 0.11, -0.008], [1.9, 0.073, 0.086, -0.012], [1.937, 0.027, 0.036, -0.012]]);
@@ -183,15 +220,15 @@
     if (o.hat) L(p, o.hat, 2, [[1.82, 0.098, 0.108], [1.95, 0.094, 0.102]], 0, 8);
     [1, -1].forEach(function (s, i) {
       var sb = i ? 5 : 3, eb = i ? 6 : 4, tb = i ? 10 : 8, kb = i ? 11 : 9, x = s * 0.25 * CB.ax, ac = o.longSleeve ? sh : sk;
-      // الدراع: بيبدأ جوه الكتف (دلتا) ويتشد مع الصدر، الكوع بيتشد مع الساعد
-      L(p, sh, sb, [[1.545, 0.045, 0.06], [1.51, 0.074, 0.08], [1.44, 0.074, 0.078], [1.35, 0.066, 0.07]], x, 7, [[1.5, 1, 0.07]]);
-      L(p, ac, sb, [[1.37, 0.06, 0.064], [1.29, 0.058, 0.062], [1.21, 0.05, 0.054]], x, 7, [[1.21, eb, 0.06]]);
-      L(p, ac, eb, [[1.22, 0.051, 0.055], [1.13, 0.056, 0.06, 0.006], [1.05, 0.046, 0.049], [0.98, 0.037, 0.04]], x, 7, [[1.21, sb, 0.06]]);
-      L(p, sk, eb, [[0.99, 0.038, 0.03], [0.94, 0.05, 0.03, 0.005], [0.88, 0.045, 0.026, 0.008], [0.85, 0.025, 0.018, 0.01]], x, 6);
+      // الدراع قطعة واحدة: من جوه الكتف لحد الإيد، والكوع بيتني من جوه
+      var arm = [[1.53, 0.03, 0.04, 0, sh], [1.5, 0.068, 0.076, 0, sh], [1.46, 0.074, 0.078, 0, sh], [1.38, 0.068, 0.072, 0, sh], [1.355, 0.064, 0.068, 0, ac],
+        [1.29, 0.058, 0.062, 0, ac], [1.24, 0.052, 0.056, 0, ac], [1.21, 0.05, 0.054, 0, ac], [1.18, 0.053, 0.057, 0.003, ac], [1.12, 0.056, 0.06, 0.006, ac], [1.05, 0.046, 0.049, 0, ac], [0.995, 0.038, 0.04, 0, ac],
+        [0.99, 0.036, 0.03, 0, sk], [0.94, 0.05, 0.03, 0.005, sk], [0.88, 0.045, 0.026, 0.008, sk], [0.85, 0.025, 0.018, 0.01, sk]].reverse();
+      cloft(p, arm, 6, { b: [eb, sb, 1], cut: [1.21, 1.5], band: [0.07, 0.06] }, x, function (y) { return y > 1.21 ? [CB.up, CB.up] : y > 0.99 ? [CB.fore, CB.fore] : [1, 1]; });
       p.push(P(SPHs, sk, x + s * 0.042, 0.935, 0.028, 0.022, 0.055, 0.024, 0.3, 0, s * 0.35, eb)); // الصباع الكبير
-      // الرجل: فخد تخين داخل في الحوض، ركبة، سمانة لورا، كاحل
-      L(p, pa, tb, [[0.96, 0.1, 0.11], [0.88, 0.108, 0.116, 0.006], [0.72, 0.092, 0.1, 0.006], [0.53, 0.07, 0.077, 0.008]], s * 0.1, 7, [[0.95, 0, 0.09], [0.53, kb, 0.07]]);
-      L(p, pa, kb, [[0.55, 0.071, 0.078, 0.008], [0.44, 0.072, 0.084, -0.012], [0.3, 0.06, 0.068, -0.004], [0.12, 0.05, 0.054]], s * 0.1, 7, [[0.53, tb, 0.07]]);
+      // الرجل قطعة واحدة: من جوه الحوض لحد الكاحل، والركبة بتتني من جوه
+      var leg = [[0.99, 0.098, 0.108, 0, pa], [0.9, 0.108, 0.116, 0.006, pa], [0.72, 0.092, 0.1, 0.006, pa], [0.58, 0.074, 0.08, 0.008, pa], [0.53, 0.07, 0.076, 0.008, pa], [0.48, 0.071, 0.08, 0, pa], [0.42, 0.072, 0.084, -0.012, pa], [0.3, 0.06, 0.068, -0.004, pa], [0.14, 0.05, 0.054, 0, pa], [0.11, 0.047, 0.051, 0, pa]].reverse();
+      cloft(p, leg, 6, { b: [kb, tb, 0], cut: [0.53, 0.93], band: [0.08, 0.08] }, s * 0.1, function (y) { return y > 0.53 ? [CB.thigh, CB.thigh] : [CB.shin, CB.shin]; });
       L(p, sho, kb, [[0.0, 0.062, 0.14, 0.05], [0.07, 0.058, 0.13, 0.04], [0.13, 0.048, 0.07, 0.0]], s * 0.1, 6);
       L(p, '#e9e4da', kb, [[-0.004, 0.066, 0.146, 0.05], [0.026, 0.066, 0.146, 0.05]], s * 0.1, 6); // نعل
     });
@@ -202,7 +239,7 @@
   A.makeModel = function (o) {
     o = Object.assign({ skin: G.pick(SKINS), shirt: '#3d6fb6', pants: '#2b2b33', hair: '#1b1410' }, o || {});
     Object.keys(o).forEach(function (k) { if (o[k] === undefined || o[k] === '') delete o[k]; });
-    if (!G.charMat) G.charMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (!G.charMat) G.charMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     var B = function (x, y, z, parent) { var b = new THREE.Bone(); b.position.set(x, y, z); if (parent) parent.add(b); return b; };
     var hips = B(0, 0.95, 0), chest = B(0, 0.2, 0, hips), head = B(0, 0.47, 0, chest);
     var ax = A.armX(o.body), shL = B(ax, 0.33, 0, chest), elL = B(0, -0.27, 0, shL), shR = B(-ax, 0.33, 0, chest), elR = B(0, -0.27, 0, shR), hand = B(0, -0.28, 0.01, elR);
@@ -290,7 +327,7 @@
     }
     if (st.handsUp) { b.shL.rotation.set(-2.85, 0, 0.35); b.shR.rotation.set(-2.85, 0, -0.35); b.elL.rotation.x = b.elR.rotation.x = -0.5; b.head.rotation.x = 0.15; }
     if (st.gun) {
-      var two = st.gun === 'khartoush';
+      var two = st.gun === 'khartoush' || st.gun === 'ak';
       if (st.aim) {
         // تنشين: الدراع مفرود قدام على مستوى العين
         if (two) { b.shR.rotation.set(-1.35, 0, 0.35); b.elR.rotation.x = -0.35; b.shL.rotation.set(-1.25, 0, -0.7); b.elL.rotation.x = -0.25; b.chest.rotation.y = 0.25; }
@@ -302,6 +339,8 @@
         else { b.shR.rotation.set(-0.35 + b.shR.rotation.x * 0.2, 0, -0.08); b.elR.rotation.x = -1.0; }
       }
     }
+    if (st.reload) { b.shR.rotation.set(-0.55, 0, 0.15); b.elR.rotation.x = -1.35; b.shL.rotation.set(-0.95 + Math.sin(u.t * 9) * 0.15, 0, -0.35); b.elL.rotation.x = -1.5; b.chest.rotation.x += 0.12; b.head.rotation.x = 0.35; }
+    if (st.land > 0) { var ld = Math.sin(st.land * Math.PI); b.hips.position.y -= 0.12 * ld; b.thL.rotation.x -= 0.45 * ld; b.thR.rotation.x -= 0.45 * ld; b.knL.rotation.x += 0.8 * ld; b.knR.rotation.x += 0.8 * ld; b.chest.rotation.x += 0.25 * ld; }
     if (st.hurt > 0) { b.chest.rotation.x -= 0.35 * st.hurt; b.head.rotation.x -= 0.3 * st.hurt; }
     blend(u, b, dt, st.atk >= 0 || st.dead > 0 ? 26 : 12);
   };
@@ -384,7 +423,7 @@
     var W = G.WEAP[this.weapon] || G.WEAP.fist;
     if (W.gun) return this.shoot(W);
     // كومبو: ٣ ضربات ورا بعض، التالتة أقوى ونازلة من فوق
-    this.combo = G.time - (this.lastAtk || -9) < 0.85 && (this.combo || 0) < 2 ? (this.combo || 0) + 1 : 0; this.lastAtk = G.time;
+    this.combo = this.kind === 'player' && G.time - (this.lastAtk || -9) < 0.85 && (this.combo || 0) < 2 ? (this.combo || 0) + 1 : 0; this.lastAtk = G.time;
     this.atkType = this.combo; this.atkDur = this.combo === 2 ? 0.46 : 0.34;
     this.cd = W.cd * (this.combo === 2 ? 1.25 : 0.85); this.atkT = 0; this.atkCount = (this.atkCount || 0) + 1; this.pendingHit = this.combo === 2 ? 0.24 : 0.12; G.audio.swing();
     if (this.kind === 'player') {
@@ -396,9 +435,10 @@
   // ضرب نار: بيختار أقرب هدف قدامه ومفيش حيطة بينهم
   Actor.prototype.shoot = function (W) {
     if (this.kind === 'player') {
-      var am = G.S.ammo || (G.S.ammo = {});
-      if (!(am[this.weapon] > 0)) { this.cd = 0.4; G.ui.toast('خلصت الطلقات! اشتري من المخزن السري'); G.audio.click(); return false; }
-      am[this.weapon]--;
+      if (this.reloadT > 0) return false;
+      var am = G.S.ammo || (G.S.ammo = {}), mg = G.S.mag || (G.S.mag = {}), k = this.weapon;
+      if (!(mg[k] > 0)) { if (!A.reload(this)) { this.cd = 0.4; G.ui.toast('خلصت الطلقات! اشتري من المخزن السري'); G.audio.click(); } return false; }
+      mg[k]--; if (!mg[k] && am[k] > 0) A.reload(this);
     }
     this.cd = W.cd; this.aimT = 0.6; this.atkCount = (this.atkCount || 0) + 1;
     var self = this, p = this.root.position, best = null, bd = 1e9;
@@ -407,7 +447,7 @@
     } else if (self.kind === 'guard') {
       var gt = self.target; if (gt && !gt.dead() && G.dist2(gt.root.position.x, gt.root.position.z, p.x, p.z) <= W.range && A.clearLine(p.x, p.z, gt.root.position.x, gt.root.position.z)) best = gt;
     } else A.list.forEach(function (t) {
-      if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid' || t.kind === 'guard') return;
+      if (t === self || t.dead() || t.inVeh || (t.kind === 'friend' && !t.youth) || t.kind === 'sitter' || t.kind === 'kid' || t.kind === 'guard') return;
       if (self.kind !== 'player' && t.kind !== 'player') return;
       var q = t.root.position, dx = q.x - p.x, dz = q.z - p.z, d = Math.sqrt(dx * dx + dz * dz);
       if (d > W.range || d < 0.01) return;
@@ -417,6 +457,8 @@
     });
     if (this.aiming) best = G.game.aimTarget || null;
     if (best) self.yaw = Math.atan2(best.root.position.x - p.x, best.root.position.z - p.z);
+    // الرشاش وإنت ماشي أو من غير تنشين بيتفرّق شوية
+    if (self.kind === 'player' && W.auto && (!this.aiming || this.speed > 0.5) && best && Math.random() < 0.3) best = null, self.yaw += G.rand(-0.06, 0.06);
     var fx = Math.sin(self.yaw), fz = Math.cos(self.yaw), hx = p.x + fx * 0.6 - fz * 0.2, hz = p.z + fz * 0.6 + fx * 0.2;
     G.audio.bang(W.dmg > 50); A.spark(hx, 1.45, hz);
     var ex = best ? best.root.position.x : p.x + fx * W.range, ez = best ? best.root.position.z : p.z + fz * W.range;
@@ -442,7 +484,7 @@
   Actor.prototype.resolveHit = function () {
     var W = G.WEAP[this.weapon] || G.WEAP.fist, self = this, p = this.root.position, fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
     A.list.forEach(function (t) {
-      if (t === self || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid') return;
+      if (t === self || t.dead() || t.inVeh || (t.kind === 'friend' && !t.youth) || t.kind === 'sitter' || t.kind === 'kid') return;
       if (self.kind === 'guard') { if (t !== self.target) return; }
       else if (self.hunt) { if (t !== self.hunt) return; }
       else if (self.arena) { if (t !== self.foeT) return; }
@@ -467,6 +509,7 @@
     this.knock = { x: nx * 5, z: nz * 5, t: 0.15 }; this.hurtT = 0.25;
     if (this.bar && this.kind !== 'player') { this.bar.visible = true; this.barT = 5; A.setBar(this.bar, this.hp / this.maxHp); }
     if (this.kind === 'player' && from && from.root) { this.lastAttacker = from; this.lastAttackT = G.time; }
+    if (from === G.player && this.youth && G.youth && !(G.fight && G.fight.on)) G.youth.provoke(this.youth);
     if (from === G.player && this.kind !== 'player' && this.kind !== 'guard' && this.carHitT !== G.time) A.callGang(this, null);
     if (this.onHit) this.onHit(from);
     if (this.hp <= 0) this.die(from);
@@ -492,14 +535,31 @@
       var GW = G.WEAP[this.weapon]; if (GW && GW.gun && !this.inVeh) st.gun = this.weapon;
       if (this.aimT > 0) this.aimT -= dt;
       st.aim = this.aimT > 0 || !!this.aiming; if (this.heldT > 0) st.handsUp = true;
+      if (this.reloadT > 0) { st.reload = true; st.aim = false; }
+      if (this.landT > 0) { this.landT -= dt; st.land = Math.max(0, this.landT / 0.22); }
       if (this.inVeh) { st.seat = this.seatH; st.ride = this.inVeh.T.ride; st.speed = 0; }
       else if (this.sit != null) st.seat = this.sit;
     }
     A.pose(this.model, st, dt);
   };
 
+  // تعمير السلاح: من الطلقات اللي معاك للخزنة
+  A.reload = function (P) {
+    var k = P.weapon, W = G.WEAP[k]; if (!W || !W.gun || P.reloadT > 0) return false;
+    var am = G.S.ammo || (G.S.ammo = {}), mg = G.S.mag || (G.S.mag = {}), need = (W.mag || W.ammo) - (mg[k] || 0);
+    if (need <= 0 || !(am[k] > 0)) return false;
+    P.reloadT = W.reload || 1.3; P.reloadW = k; G.audio.click();
+    return true;
+  };
+  A.updateReload = function (P, dt) {
+    if (!(P.reloadT > 0)) return;
+    if (P.weapon !== P.reloadW) { P.reloadT = 0; return; }
+    P.reloadT -= dt; if (P.reloadT > 0) return;
+    var k = P.weapon, W = G.WEAP[k], am = G.S.ammo, mg = G.S.mag, take = Math.min((W.mag || W.ammo) - (mg[k] || 0), am[k] || 0);
+    mg[k] = (mg[k] || 0) + take; am[k] -= take; G.audio.click();
+  };
   // ---------- القتال: تثبيت الهدف، أرقام الضرب، وميض الطلقة ----------
-  function hostileTo(a) { return !a.dead() && !a.inVeh && a.kind !== 'friend' && a.kind !== 'sitter' && a.kind !== 'kid' && a.kind !== 'guard' && a.kind !== 'player'; }
+  function hostileTo(a) { return !a.dead() && !a.inVeh && (a.kind !== 'friend' || a.youth) && a.kind !== 'sitter' && a.kind !== 'kid' && a.kind !== 'guard' && a.kind !== 'player'; }
   A.lockFor = function (self, range) {
     var p = self.root.position, fx = Math.sin(self.yaw), fz = Math.cos(self.yaw), best = null, bs = 1e9;
     A.list.forEach(function (t) {

@@ -84,10 +84,12 @@
     G.ui.dialog([[g.leader, 'إيه يا كبير؟ عايز تنزل جولة معانا؟'], [g.leader, 'إحنا ' + G.num(g.n) + '.. على ' + G.num(g.stake) + ' ج، واللي يقع الأول يدفع.']],
       [{ t: 'يلا جولة', f: function () { start(g); } }, { t: 'مش دلوقتي', f: function () {} }]);
   };
-  function start(g) {
-    g.fighting = true; Y.groups.splice(Y.groups.indexOf(g), 1);
+  function start(g, free) {
+    g.fighting = true; var gi = Y.groups.indexOf(g); if (gi >= 0) Y.groups.splice(gi, 1);
     var mem = g.m.filter(function (a) { return !a.dead(); });
-    G.fight.startStreet({ name: 'شلة ' + g.leader, stake: g.stake, rep: g.n, members: mem, c: { x: G.player.root.position.x, z: G.player.root.position.z } });
+    G.fight.startStreet({ name: 'شلة ' + g.leader, stake: free ? 0 : g.stake, rep: g.n, members: mem, c: { x: G.player.root.position.x, z: G.player.root.position.z } });
   }
+  // لو ضربت واحد منهم: الجولة بتبدأ على طول، من غير فلوس
+  Y.provoke = function (g) { if (g.fighting) return; G.ui.toast(g.leader + ': إنت بتضربنا؟! يلا يا رجالة'); start(g, true); };
   Y.clear = function () { Y.groups.slice().forEach(drop); Y.groups = []; };
 })();

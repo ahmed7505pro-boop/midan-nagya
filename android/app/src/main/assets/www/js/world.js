@@ -1185,6 +1185,36 @@
   };
   var cDay = new THREE.Color(0xbcdcf0), cDusk = new THREE.Color(0xf0a070), cNight = new THREE.Color(0x141b30), cTmp = new THREE.Color();
   W.nightness = 0;
+  // ================= السما: صورة للنهار وصورة لليل، وشمس وقمر بيتحركوا مع الوقت =================
+  var SKY = null;
+  W.setupSky = function (scene) {
+    var L = new THREE.TextureLoader(), td = L.load('img/sky_day.jpg'), tn = L.load('img/sky_night.jpg');
+    [td, tn].forEach(function (t) { t.wrapS = THREE.RepeatWrapping; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; });
+    var mat = new THREE.ShaderMaterial({
+      uniforms: { tDay: { value: td }, tNight: { value: tn }, mixN: { value: 0 }, tintAmt: { value: 0 }, tint: { value: new THREE.Color(1, 0.55, 0.3) }, fogCol: { value: new THREE.Color() }, spin: { value: 0 } },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'uniform sampler2D tDay; uniform sampler2D tNight; uniform float mixN; uniform float tintAmt; uniform vec3 tint; uniform vec3 fogCol; uniform float spin; varying vec3 vDir;' +
+        'void main(){ vec3 d = normalize(vDir); float u = atan(d.x, d.z) / 6.2831853 + 0.5 + spin; float v = asin(clamp(d.y,-1.0,1.0)) / 3.1415927 + 0.5;' +
+        ' vec3 c = mix(texture2D(tDay, vec2(u, v)).rgb, texture2D(tNight, vec2(u * 1.0, v)).rgb, mixN);' +
+        ' float h = 1.0 - clamp(d.y * 1.6, 0.0, 1.0); h = h * h; c = mix(c, c * tint * 1.6, tintAmt * h);' +
+        ' float f = 1.0 - smoothstep(-0.03, 0.07, d.y); c = mix(c, fogCol, f * 0.85); gl_FragColor = vec4(c, 1.0); }',
+      side: THREE.BackSide, depthWrite: false, fog: false
+    });
+    var dome = new THREE.Mesh(new THREE.SphereGeometry(185, 32, 16), mat); dome.renderOrder = -10; dome.frustumCulled = false; scene.add(dome);
+    function spr(url, s) { var m = new THREE.Sprite(new THREE.SpriteMaterial({ map: L.load(url), fog: false, depthWrite: false, transparent: true })); m.scale.set(s, s, 1); m.renderOrder = -9; m.frustumCulled = false; scene.add(m); return m; }
+    SKY = { dome: dome, mat: mat, sun: spr('img/sun.png', 26), moon: spr('img/moon.png', 14), dir: new THREE.Vector3() };
+    SKY.sun.material.blending = THREE.AdditiveBlending;
+  };
+  W.updateSky = function (cam) {
+    if (!SKY) return; var p = cam.position, U = SKY.mat.uniforms;
+    // القبة لازم تبقى جوه مدى الكاميرا (بيتغير حسب الجودة)
+    var R = cam.far * 0.82, k = R / 185;
+    SKY.dome.position.copy(p); SKY.dome.scale.setScalar(k);
+    var a = SKY.a || 0, sd = SKY.dir.set(Math.cos(a) * 0.85, Math.sin(a), 0.4).normalize(), D = R * 0.92;
+    SKY.sun.position.set(p.x + sd.x * D, p.y + sd.y * D, p.z + sd.z * D); SKY.sun.visible = sd.y > -0.08; SKY.sun.scale.set(34 * k, 34 * k, 1);
+    SKY.moon.position.set(p.x - sd.x * D, p.y - sd.y * D + 6 * k, p.z - sd.z * D); SKY.moon.visible = -sd.y > -0.12; SKY.moon.scale.set(19 * k, 19 * k, 1);
+    U.spin.value = (G.time || 0) * 0.0015; // السحاب بيتحرك ببطء
+  };
   W.setTime = function (h, scene, focus) {
     var a = (h - 6) / 12 * Math.PI, el = Math.sin(a), day = G.clamp(el * 2.5 + 0.2, 0, 1);
     W.nightness = 1 - day;
@@ -1194,6 +1224,11 @@
     W.hemi.intensity = 0.55 + day * 0.4; W.hemi.color.setHSL(day > 0.3 ? 0.1 : 0.62, 0.4, 0.5 + day * 0.3);
     var sx = Math.cos(a) * 60, sy = Math.max(el, 0.25) * 80;
     if (focus) { W.sun.position.set(focus.x + sx, sy, focus.z + 30); W.sun.target.position.set(focus.x, 0, focus.z); }
+    if (SKY) {
+      SKY.a = a; var U = SKY.mat.uniforms; U.mixN.value = 1 - G.clamp(el * 3 + 0.35, 0, 1); U.tintAmt.value = G.clamp(1 - Math.abs(el) * 3.2, 0, 1) * 0.85;
+      U.fogCol.value.copy(scene.fog.color).convertLinearToSRGB();
+      SKY.sun.material.color.setRGB(1, 0.75 + G.clamp(el * 2, 0, 0.25), 0.55 + G.clamp(el * 2, 0, 0.45));
+    }
     var glow = G.clamp((0.6 - day) * 2, 0, 1);
     W.lampMat.emissiveIntensity = glow * 1.8; W.bldMats.forEach(function (m) { m.emissiveIntensity = glow * 0.85; }); W.skyMat.emissiveIntensity = glow * 0.6; if (W.signMat) W.signMat.emissiveIntensity = glow * 0.75;
   };

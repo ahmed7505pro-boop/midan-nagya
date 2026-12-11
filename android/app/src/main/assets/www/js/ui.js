@@ -12,6 +12,7 @@
     clearTimeout(toastT); toastT = setTimeout(function () { el.style.opacity = 0; }, ms || 2200);
   };
   // إشعار صغير جنب الموبايل (مش في نص الشاشة)
+  $('ammo').addEventListener('click', function () { if (G.player) G.actors.reload(G.player); });
   var hmT = null;
   U.hitMark = function () { var c = $('cross'); c.classList.remove('hm'); void c.offsetWidth; c.classList.add('hm'); clearTimeout(hmT); hmT = setTimeout(function () { c.classList.remove('hm'); }, 160); };
   var notifT = null;
@@ -41,7 +42,7 @@
     var h = Math.floor(S.time), mnt = Math.floor((S.time - h) * 60 / 10) * 10, tag = h < 12 ? 'ص' : 'م', h12 = h % 12 || 12;
     var ck = G.num(h12) + ':' + (mnt < 10 ? '٠' : '') + G.num(mnt) + ' ' + tag;
     if (last.c !== ck) { $('clock').textContent = ck; last.c = ck; }
-    var W = G.WEAP[S.equipped], at = W && W.gun ? 'طلقات: ' + G.num((S.ammo || {})[S.equipped] || 0) : '';
+    var W = G.WEAP[S.equipped], rl = G.player && G.player.reloadT > 0, at = W && W.gun ? (rl ? 'بيعمّر...' : G.num((S.mag || {})[S.equipped] || 0) + ' / ' + G.num((S.ammo || {})[S.equipped] || 0)) : '';
     if (last.a !== at) { $('ammo').textContent = at; $('ammo').classList.toggle('hide', !at); last.a = at; }
     var lv = (S.stolen || []).reduce(function (t, x) { return t + x.v; }, 0), lt = lv ? 'مسروقات: ' + G.num(lv) + ' ج' : '';
     if (last.l !== lt) { $('loot').textContent = lt; $('loot').classList.toggle('hide', !lt); last.l = lt; }
@@ -316,7 +317,7 @@
     var h = '<h2>الشنطة</h2><p>اختار العِدّة اللي في إيدك. وتقدر تحط ٣ أسلحة تحت الشاشة تبدّل بينهم بسرعة.</p>';
     G.S.weapons.forEach(function (k) {
       var W = G.WEAP[k], inQ = q.indexOf(k) >= 0;
-      h += '<div class="row"><div class="info">' + E(W.name) + (G.S.equipped === k ? ' — في إيدك' : '') + '<small>' + (W.gun ? 'طلقات ' + G.num((G.S.ammo || {})[k] || 0) : 'قوة ' + G.num(W.dmg)) + '</small></div>' +
+      h += '<div class="row"><div class="info">' + E(W.name) + (G.S.equipped === k ? ' — في إيدك' : '') + '<small>' + (W.gun ? 'طلقات ' + G.num(((G.S.ammo || {})[k] || 0) + ((G.S.mag || {})[k] || 0)) : 'قوة ' + G.num(W.dmg)) + '</small></div>' +
         (G.S.equipped === k ? '' : '<button data-a="eq" data-i="' + k + '">امسكه</button>') +
         (k === 'fist' ? '' : '<button class="alt" data-a="qt" data-i="' + k + '"' + (!inQ && q.length >= 3 ? ' disabled' : '') + '>' + (inQ ? 'شيله من تحت' : 'حطه تحت') + '</button>') + '</div>';
     });

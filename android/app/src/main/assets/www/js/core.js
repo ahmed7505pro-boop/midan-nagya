@@ -176,10 +176,13 @@ G.setupInput = function () {
   G.$('gl').addEventListener('mousedown', function (e) { md = true; lx = e.clientX; ly = e.clientY; });
   window.addEventListener('mouseup', function () { md = false; });
   window.addEventListener('mousemove', function (e) { if (md) { I.camDX += e.clientX - lx; I.camDY += e.clientY - ly; lx = e.clientX; ly = e.clientY; } });
+  I.held = {};
   function hold(id, key) {
     var b = G.$(id);
-    b.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); I[key] = true; G.audio.init(); }, { passive: false });
-    b.addEventListener('mousedown', function () { I[key] = true; });
+    b.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); I[key] = true; I.held[key] = true; G.audio.init(); }, { passive: false });
+    b.addEventListener('touchend', function () { I.held[key] = false; }); b.addEventListener('touchcancel', function () { I.held[key] = false; });
+    b.addEventListener('mousedown', function () { I[key] = true; I.held[key] = true; });
+    window.addEventListener('mouseup', function () { I.held[key] = false; });
   }
   // لما يكون صباع على الجويستيك، الأزرار العادية (القوايم والموبايل والأسلحة) لازم تشتغل برضه
   document.addEventListener('touchstart', function (e) {
@@ -197,7 +200,7 @@ G.setupInput = function () {
   run.addEventListener('click', function () { tRun(); }); // اللمس بيلغي الكليك تلقائيًا
   window.addEventListener('keydown', function (e) {
     I.keys[e.code] = true;
-    if (e.code === 'Space') I.atk = true;
+    if (e.code === 'Space') { I.atk = true; I.held.atk = true; }
     if (e.code === 'KeyE') I.int = true;
     if (e.code === 'KeyH') I.horn = true;
     if (e.code === 'KeyF') I.jump = true;
@@ -205,7 +208,7 @@ G.setupInput = function () {
     if (e.code === 'ShiftLeft') { I.run = true; run.classList.add('on'); }
   });
   window.addEventListener('keyup', function (e) {
-    I.keys[e.code] = false;
+    I.keys[e.code] = false; if (e.code === 'Space') I.held.atk = false;
     if (e.code === 'ShiftLeft') { I.run = false; run.classList.remove('on'); }
   });
 };

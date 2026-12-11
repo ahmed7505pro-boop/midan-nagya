@@ -99,14 +99,14 @@
   }
   function win() {
     var g = cur.g; G.S.money += g.stake; G.S.rep = Math.min(100, G.S.rep + g.rep); G.audio.coin();
-    G.ui.big('كسبت الجولة!', 2400); G.ui.toast('+' + G.num(g.stake) + ' ج — والسمعة +' + G.num(g.rep), 4000);
+    G.ui.big('كسبت الجولة!', 2400); G.ui.toast((g.stake ? '+' + G.num(g.stake) + ' ج — ' : '') + 'السمعة +' + G.num(g.rep), 4000);
     cleanup(); G.save(true);
   }
   function lose(why) {
     var g = cur.g, paid = Math.min(G.S.money, g.stake); G.S.money -= paid;
     var gate = cur.street ? cur.c : G.world.places.victoria.gate;
     cleanup();
-    G.game.respawn(gate, why || 'خسرت الجولة', 'دفعت ' + G.num(paid) + ' ج لـ' + g.n);
+    G.game.respawn(gate, why || 'خسرت الجولة', paid ? 'دفعت ' + G.num(paid) + ' ج لـ' + g.n : 'خدت علقة من ' + g.n);
   }
   F.lose = function () { lose('خسرت الجولة'); };
   F.start = function (gi) { start(gi); };

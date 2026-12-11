@@ -381,14 +381,17 @@
         if (!P.aiming) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
         P.move(dx / l * sp * dt, dz / l * sp * dt); P.speed = sp;
       } else P.speed = 0;
-      if (I.atk) P.attack();
+      // الرشاش: دوس واسند يضرب على طول
+      if (I.atk || (I.held.atk && GW && GW.auto)) P.attack();
+      if (GW && GW.gun && !(P.reloadT > 0) && !((G.S.mag || {})[G.S.equipped] > 0) && (G.S.ammo || {})[G.S.equipped] > 0) G.actors.reload(P);
+      G.actors.updateReload(P, dt);
       if (I.horn) { I.horn = false; }
       // النط
       P.y = P.y || 0; P.vy = P.vy || 0;
       var gy = G.world.groundAt(P.root.position.x, P.root.position.z);
       if (P.y < gy) { P.y = gy; P.vy = Math.max(0, P.vy); }
       if (I.jump && P.y <= gy + 0.001) { P.vy = 5.6; G.audio.swing(); }
-      if (P.y > gy || P.vy > 0) { P.vy -= 16 * dt; P.y = Math.max(gy, P.y + P.vy * dt); if (P.y === gy) P.vy = 0; }
+      if (P.y > gy || P.vy > 0) { var fall = P.vy; P.vy -= 16 * dt; P.y = Math.max(gy, P.y + P.vy * dt); if (P.y === gy) { P.vy = 0; if (fall < -3) P.landT = 0.22; } }
       P.root.position.y = P.y;
       if (G.time - (P.lastHurt || -99) > 6 && P.hp < P.maxHp) P.hp = Math.min(P.maxHp, P.hp + dt * 1.5 * P.maxHp / 100);
     }
@@ -415,7 +418,7 @@
     game.aimTarget = null; if (!on) return;
     var pp = P.root.position, best = null, bd = 1e9, asp = camera.aspect;
     G.actors.list.forEach(function (t) {
-      if (t === P || t.dead() || t.inVeh || t.kind === 'friend' || t.kind === 'sitter' || t.kind === 'kid' || t.kind === 'guard' || !t.root.visible) return;
+      if (t === P || t.dead() || t.inVeh || (t.kind === 'friend' && !t.youth) || t.kind === 'sitter' || t.kind === 'kid' || t.kind === 'guard' || !t.root.visible) return;
       var q = t.root.position, d = G.dist2(q.x, q.z, pp.x, pp.z); if (d > W.range) return;
       aimV.set(q.x, 1.25, q.z).project(camera); if (aimV.z > 1) return;
       var sx = aimV.x * asp, sy = aimV.y, m = Math.sqrt(sx * sx + sy * sy) * 10 + d * 0.02;
@@ -582,13 +585,13 @@
       }
     }
     if (G.net) G.net.update(dt);
-    renderer.render(scene, camera);
+    G.world.updateSky(camera), renderer.render(scene, camera);
   }
 
   // ---------- التشغيل ----------
   function boot() {
     initGL();
-    G.world.setupLights(scene);
+    G.world.setupLights(scene); G.world.setupSky(scene);
     G.world.build(scene);
     buildPrison(); buildPreviewSet();
     G.story.spawnNpcs(); G.fight.init();
