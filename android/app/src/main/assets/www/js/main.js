@@ -531,6 +531,18 @@
     vm.rotation.set(vmKick * 2.2 + (W.gun ? 0 : -0.6), Math.PI + (W.gun ? 0 : 0.3), 0);
     if (!W.gun && P.atkT !== undefined && P.state === 'attack') vm.rotation.x -= 0.8;
   }
+  function assistDir() {
+    var P = G.player, pp = P.root.position, W = G.WEAP[G.S.equipped] || {}, c = camera.position, best = null, bs = 0.2;
+    G.actors.list.forEach(function (t) {
+      if (t === P || t.dead() || t.inVeh || (t.kind === 'friend' && !t.youth) || t.kind === 'sitter' || t.kind === 'kid' || t.kind === 'guard' || !t.root.visible) return;
+      var q = t.root.position; if (G.dist2(q.x, q.z, pp.x, pp.z) > (W.range || 20)) return;
+      var cy = 1.3 * ((t.look && t.look.scale) || 1), dx = q.x - c.x, dy = cy - c.y, dz = q.z - c.z, h = Math.sqrt(dx * dx + dz * dz);
+      var ya = Math.atan2(dx, dz), pi = -Math.atan2(dy, h), ey = Math.abs(Math.atan2(Math.sin(ya - camYaw), Math.cos(ya - camYaw))), ep = Math.abs(pi - camPitch);
+      var e = Math.max(ey, ep * 0.8); if (e > bs || !G.actors.clearLine(pp.x, pp.z, q.x, q.z)) return;
+      bs = e; best = { yaw: ya, pitch: pi };
+    });
+    return best;
+  }
   function aimAssist() {
     var P = G.player, pp = P.root.position, W = G.WEAP[G.S.equipped] || {}, best = null, bs = 1e9;
     G.actors.list.forEach(function (t) {
@@ -559,6 +571,8 @@
     // أول ما تنشّن: الكاميرا تتعدل على أقرب حد قدامك (مساعدة خفيفة)
     if (aim && !camAim) { camAim = true; snapT = 0.28; snapTo = aimAssist(); }
     if (!aim) camAim = false;
+    // مساعدة التنشين (٤٠٪): وإنت منشّن، النيشان بينجذب شوية ناحية صدر أقرب حد جنبه
+    if (aim && snapT <= 0) { var as = assistDir(); if (as) { var pull = Math.min(1, dt * 6) * 0.4; camYaw = G.angLerp(camYaw, as.yaw, pull); camPitch = G.lerp(camPitch, as.pitch, pull); } }
     if (snapT > 0) { snapT -= dt; var kk = Math.min(1, dt * 14); if (snapTo) { camYaw = G.angLerp(camYaw, snapTo.yaw, kk); camPitch = G.lerp(camPitch, snapTo.pitch, kk); } else if (camPitch > 0.12) camPitch = G.lerp(camPitch, 0.08, kk); }
     var cp = Math.cos(camPitch);
     camF.set(Math.sin(camYaw) * cp, -Math.sin(camPitch), Math.cos(camYaw) * cp);
