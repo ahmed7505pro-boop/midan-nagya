@@ -4,7 +4,7 @@
   var $ = G.$, I = G.input;
   var game = G.game = { mode: 'load', ownedOut: -1 };
   var renderer, scene, camera, clock = new THREE.Clock();
-  var camYaw = 0, camPitch = 0.35, camDragT = 0, camDist = 5;
+  var camYaw = 0, camPitch = 0.16, camDragT = 0, camDist = 5;
   G.time = 0;
 
   // ---------- تجهيز الرسم ----------
@@ -411,10 +411,12 @@
       if (!GW || !GW.gun) P.aiming = false;
       var fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -Math.cos(camYaw), rz = Math.sin(camYaw);
       var dx = fx * -mv.y + rx * mv.x, dz = fz * -mv.y + rz * mv.x, l = Math.sqrt(dx * dx + dz * dz);
-      if (P.aiming || G.settings.fp) P.yaw = camYaw;
+      // زي فورت نايت: ماسك سلاح نار = الشخصية باصة مكان الكاميرا
+      var gunUp = GW && GW.gun;
+      if (P.aiming || G.settings.fp) P.yaw = camYaw; else if (gunUp) P.yaw = G.angLerp(P.yaw, camYaw, Math.min(1, dt * 16));
       if (l > 0.15) {
         var sp = (P.aiming ? 2.2 : I.run ? 6.5 : 3.3) * Math.min(1, l);
-        if (!P.aiming && !G.settings.fp) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
+        if (!P.aiming && !G.settings.fp && !gunUp) P.yaw = G.angLerp(P.yaw, Math.atan2(dx, dz), Math.min(1, dt * 12));
         P.move(dx / l * sp * dt, dz / l * sp * dt); P.speed = sp;
       } else P.speed = 0;
       // الرشاش: دوس واسند يضرب على طول
@@ -478,6 +480,7 @@
   // النيشان بيوسع لما تضرب أو تتحرك، ويضيق لما تثبت
   function spreadNow(W) {
     var P = G.player, base = W.auto ? 0.012 : W.dmg > 50 ? 0.03 : 0.006;
+    if (!P.aiming) base += W.dmg > 50 ? 0.03 : 0.022; // من غير تنشين: الطلقة بتتفرّق أكتر
     return base + bloom + (P.speed > 0.5 ? 0.018 : 0) + (G.settings.fp ? -0.002 : 0);
   }
   game.aimShot = function (W) {
@@ -489,9 +492,9 @@
     return rayPick(camera.position.x, camera.position.y, camera.position.z, dx / l, dy / l, dz / l, W.range);
   };
   function updateAim(dt) {
-    var P = G.player, on = !!P.aiming, W = G.WEAP[G.S.equipped];
+    var P = G.player, W = G.WEAP[G.S.equipped], on = !!P.aiming || !!(W && W.gun && !G.veh.cur);
     bloom *= Math.exp(-(dt || 0.016) * 5);
-    $('cross').classList.toggle('hide', !on); $('bAim').classList.toggle('hide', !(W && W.gun) || !!G.veh.cur); $('bAim').classList.toggle('on', on);
+    $('cross').classList.toggle('hide', !on); $('bAim').classList.toggle('hide', !(W && W.gun) || !!G.veh.cur); $('bAim').classList.toggle('on', !!P.aiming);
     game.aimTarget = null; if (!on) return;
     camera.getWorldDirection(aimF);
     var r = rayPick(camera.position.x, camera.position.y, camera.position.z, aimF.x, aimF.y, aimF.z, W.range);
@@ -567,9 +570,10 @@
       camera.position.copy(camPos); camInit = false;
     } else {
       if (P.model.userData.mesh) P.model.userData.mesh.visible = true;
-      camDist = G.lerp(camDist, v ? (v.type === 'bus' ? 10 : 7.5) : aim ? 2.6 : 4.8, Math.min(1, dt * (aim ? 9 : 3)));
-      var sh = aim ? 0.75 : 0;
-      camTgt.set(p.x - Math.cos(camYaw) * sh, (v ? 1.6 : aim ? 1.68 : 1.5), p.z + Math.sin(camYaw) * sh);
+      // كاميرا زي فورت نايت: ورا الكتف اليمين، والشخصية على شمال الشاشة
+      camDist = G.lerp(camDist, v ? (v.type === 'bus' ? 10 : 7.5) : aim ? 2.7 : 3.6, Math.min(1, dt * (aim ? 10 : 5)));
+      var sh = v ? 0 : aim ? 0.95 : 0.85;
+      camTgt.set(p.x - Math.cos(camYaw) * sh, (v ? 1.6 : aim ? 1.72 : 1.78), p.z + Math.sin(camYaw) * sh);
       var d = camDist;
       // ماتدخلش الكاميرا جوه المباني
       for (var k = 0.6; k < camDist; k += 0.4) {
@@ -578,7 +582,7 @@
       }
       // وإنت باصص لفوق: الكاميرا تنزل لحد الأرض وتفضل ورا الشخصية
       var want = new THREE.Vector3(camTgt.x - camF.x * d, Math.max(0.3, camTgt.y - camF.y * d), camTgt.z - camF.z * d);
-      if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * (aim ? 20 : 10)));
+      if (!camInit) { camPos.copy(want); camInit = true; } else camPos.lerp(want, Math.min(1, dt * (aim ? 22 : 16)));
       camera.position.copy(camPos);
     }
     if (FX.shake > 0.001) { camera.position.x += (Math.random() - 0.5) * FX.shake; camera.position.y += (Math.random() - 0.5) * FX.shake; camera.position.z += (Math.random() - 0.5) * FX.shake; FX.shake *= Math.exp(-dt * 14); }
