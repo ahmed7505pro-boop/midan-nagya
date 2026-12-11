@@ -170,7 +170,7 @@
   game.busted = function () {
     if (game.mode !== 'play') return;
     G.story.fail('اتمسكت!', true);
-    var lost = Math.floor(G.S.money * 0.2), w = G.S.equipped, lostW = '';
+    var lost = Math.min(10000, Math.floor(G.S.money * 0.2)), w = G.S.equipped, lostW = '';
     G.S.money -= lost;
     if (w !== 'fist') { G.S.weapons.splice(G.S.weapons.indexOf(w), 1); lostW = ' و' + G.WEAP[w].name; game.equip('fist'); }
     G.S.rep = Math.max(0, G.S.rep - 3);
@@ -181,7 +181,7 @@
     var hs = G.world.places.hospital.spawn;
     if (G.player.lastHitPvp) { G.player.lastHitPvp = false; respawn(hs, 'صاحبك خلّص عليك!', 'رجعت من المستشفى.. ردّها له'); return; }
     G.story.fail('مُت', true);
-    var lost = Math.floor(G.S.money * 0.15); G.S.money -= lost;
+    var lost = Math.min(10000, Math.floor(G.S.money * 0.15)); G.S.money -= lost;
     respawn(hs, 'مُت!', 'صحيت في المستشفى ودفعت ' + G.num(lost) + ' ج علاج');
   }
   game.respawn = function (p, title, msg) { respawn(p, title, msg); };
@@ -337,8 +337,9 @@
     setTimeout(function () { var c = G.world.collide(x, z, 0.4); G.player.root.position.set(c.x, 0, c.z); camInit = false; if (cb) cb(); G.ui.fade(false); game.mode = 'play'; if (title) G.ui.big(title, 1600); }, 1200);
   };
   game.mugPay = function (a) {
-    var m = 25 + Math.floor(Math.random() * 16) * 5; G.S.money += m; G.S.mugged = (G.S.mugged || 0) + 1; G.audio.coin();
-    G.ui.toast('خدت منه ' + G.num(m) + ' ج'); game.crime(1, 'ثبّت واحد في الشارع', 0.25);
+    var m = 10 + Math.floor(Math.random() * 31); G.S.money += m; G.S.mugged = (G.S.mugged || 0) + 1; G.audio.coin();
+    // كل تثبيتة بتزوّد نجمة، والشرطة بتيجي وراك على طول
+    G.ui.toast('خدت منه ' + G.num(m) + ' ج.. والشرطة جاية'); lastCrimeT = G.time; decayT = 0; game.setWanted(G.S.wantedLv + 1);
   };
   function sleep() {
     if (G.S.wantedLv) { G.ui.toast('مش هتعرف تنام والحكومة وراك'); return; }
