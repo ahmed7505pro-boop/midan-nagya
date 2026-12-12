@@ -40,3 +40,10 @@ jobs:
           name: ميدان نجيّة للكمبيوتر - نسخة ${{ github.run_number }}
           files: desktop/dist/midan-nagya-setup.exe
           make_latest: false
+      - name: Publish to fixed link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows
+          name: ميدان نجيّة للكمبيوتر (آخر نسخة)
+          files: desktop/dist/midan-nagya-setup.exe
+          make_latest: false
