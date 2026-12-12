@@ -31,6 +31,9 @@ G.settings = Object.assign({ quality: 'auto', fp: false, sound: true, vol: 0.7, 
 G.saveSettings = function () { G.store.set('midan_settings', G.settings); };
 G.detectQuality = function () {
   var cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+  // اللاب/الكمبيوتر: شاشته كبيرة وكارت الشاشة غالبًا مدمج، فنبدأ بالمتوسط
+  if (mem <= 3) return 'low';
+  if (!('ontouchstart' in window) && !navigator.maxTouchPoints) return cores <= 4 ? 'low' : 'mid';
   if (cores <= 4 || mem <= 2) return 'low';
   if (cores >= 8 && mem >= 6) return 'high';
   return 'mid';
