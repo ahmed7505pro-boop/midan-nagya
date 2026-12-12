@@ -18,13 +18,17 @@
   function resize() {
     var w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    if (G.world && G.world.sun) game.applyQuality();
+    setPR();
+  }
+  // الشاشات الكبيرة (اللاب): منرسمش أكتر من حوالي ١٫٢ مليون بكسل عشان اللعبة متتقلش
+  function setPR() {
+    var q = G.Q[G.qualityLevel()], px = Math.max(1, window.innerWidth * window.innerHeight), cap = Math.sqrt((q.pr > 1 ? 1500000 : 1100000) / px);
+    var pr = Math.max(0.5, Math.min(window.devicePixelRatio || 1, q.pr, cap));
+    if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); renderer.setSize(window.innerWidth, window.innerHeight, false); }
   }
   game.applyQuality = function () {
     var q = G.Q[G.qualityLevel()];
-    // الشاشات الكبيرة (اللاب): منرسمش أكتر من حوالي ١٫٢ مليون بكسل عشان اللعبة متتقلش
-    var px = Math.max(1, window.innerWidth * window.innerHeight), cap = Math.sqrt((q.pr > 1 ? 1500000 : 1100000) / px);
-    renderer.setPixelRatio(Math.max(0.5, Math.min(window.devicePixelRatio || 1, q.pr, cap)));
+    setPR();
     var sh = q.shadows;
     if (renderer.shadowMap.enabled !== sh) {
       renderer.shadowMap.enabled = sh;
